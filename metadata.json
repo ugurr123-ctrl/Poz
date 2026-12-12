@@ -1,0 +1,6 @@
+{
+  "name": "POZ",
+  "description": "POZ — Premium Camera & Pose Guide. Hayalindeki kareyi yakala. Capture your vision.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

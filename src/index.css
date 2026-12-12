@@ -1,0 +1,228 @@
+@import "tailwindcss";
+
+@theme {
+  --color-obsidian: #080809;
+  --color-deep-black: #101012;
+  --color-graphite: #292B30;
+  --color-smoke: #414349;
+  --color-titanium: #858991;
+  --color-silver: #C9CDD3;
+  --color-light-silver: #E1E3E7;
+  --color-ice: #F3F4F6;
+
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --poz-black: #080809;
+  --poz-surface: #101012;
+  --poz-graphite: #292B30;
+  --poz-smoke: #414349;
+  --poz-titanium: #858991;
+  --poz-silver: #C9CDD3;
+  --poz-light-silver: #E1E3E7;
+  --poz-ice: #F3F4F6;
+  --poz-metal-grad: linear-gradient(135deg, #FFFFFF 0%, #C9CDD3 36%, #858991 72%, #E1E3E7 100%);
+  --poz-brushed: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(133, 137, 145, 0.02) 50%, rgba(0, 0, 0, 0.25) 100%);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  background-color: #080809;
+  color: #F3F4F6;
+  font-family: var(--font-sans);
+  overscroll-behavior: none;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Remove all visible scrollbars globally across pages, modals, and strips */
+*,
+*::before,
+*::after {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Instant mobile touch response without 300ms double-tap delay */
+button,
+a,
+select,
+input,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+/* Smooth GPU-composited scroll & layout containment for image grids */
+.poz-card-perf {
+  contain: layout style paint;
+  content-visibility: auto;
+  contain-intrinsic-size: 200px 266px;
+}
+
+.poz-scroll-smooth {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Metallic silver text & hardware surface accents */
+.poz-metal-text {
+  background: var(--poz-metal-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.poz-metal-bg {
+  background: var(--poz-metal-grad);
+}
+
+.poz-metal-ring {
+  background: conic-gradient(
+    from 135deg,
+    #FFFFFF 0deg,
+    #C9CDD3 65deg,
+    #414349 145deg,
+    #858991 225deg,
+    #E1E3E7 300deg,
+    #FFFFFF 360deg
+  );
+}
+
+.poz-brushed-surface {
+  background-color: #101012;
+  background-image: var(--poz-brushed);
+}
+
+.poz-hairline {
+  border-color: rgba(201, 205, 211, 0.12);
+}
+
+.poz-hairline-strong {
+  border-color: rgba(201, 205, 211, 0.24);
+}
+
+/* Precision camera slider styling */
+input[type="range"].poz-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].poz-slider::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(133, 137, 145, 0.35), rgba(225, 227, 231, 0.85));
+}
+
+input[type="range"].poz-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  margin-top: -8px;
+  background: linear-gradient(145deg, #FFFFFF 0%, #C9CDD3 55%, #858991 100%);
+  border: 1px solid rgba(8, 8, 9, 0.7);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+  transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].poz-slider:active::-webkit-slider-thumb {
+  transform: scale(1.16);
+}
+
+input[type="range"].poz-slider::-moz-range-track {
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(133, 137, 145, 0.35), rgba(225, 227, 231, 0.85));
+}
+
+input[type="range"].poz-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: linear-gradient(145deg, #FFFFFF 0%, #C9CDD3 55%, #858991 100%);
+  border: 1px solid rgba(8, 8, 9, 0.7);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+}
+
+/* Utility for safe area insets */
+.pt-safe {
+  padding-top: max(var(--safe-top), 0px);
+}
+.pb-safe {
+  padding-bottom: max(var(--safe-bottom), 0px);
+}
+
+/* Hide scrollbars cleanly for filmstrip & horizontal categories */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Splash metallic sheen */
+@keyframes poz-sheen {
+  0% {
+    transform: translateX(-140%) skewX(-24deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.75;
+  }
+  70% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translateX(240%) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+.animate-poz-sheen {
+  animation: poz-sheen 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-poz-sheen {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* Anti-save, anti-long-press & anti-print protection for locked Premium previews */
+.poz-protected-media,
+.poz-protected-media img,
+.poz-protected-media video,
+.poz-protected-media canvas {
+  -webkit-touch-callout: none !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-user-drag: none !important;
+}
+
+@media print {
+  .poz-protected-media {
+    visibility: hidden !important;
+    opacity: 0 !important;
+  }
+}
+
