@@ -902,12 +902,12 @@ export async function renderComparisonTemplate(
   ctx.fillText(labels.refLabel, pad, topHeader / 2 + 4);
   ctx.fillText(labels.capLabel, pad + cardW + gap, topHeader / 2 + 4);
 
-  // Optional POZ metallic mark
+  // Optional Pozora metallic mark
   if (includeBrandMark) {
     ctx.font = '600 24px "Plus Jakarta Sans", sans-serif';
     ctx.fillStyle = '#C9CDD3';
     ctx.textAlign = 'center';
-    ctx.fillText('P O Z', width / 2, height - bottomFooter / 2);
+    ctx.fillText('P O Z O R A', width / 2, height - bottomFooter / 2);
   }
 
   return canvas.toDataURL('image/jpeg', 0.93);

@@ -90,39 +90,39 @@ const REMINDER_COPY: Record<
   }
 > = {
   tr: {
-    dailyTitle: 'POZ — Günün Poz İlhamı',
+    dailyTitle: 'Pozora — Günün Poz İlhamı',
     dailyBody: 'Yeni bir editoryal kadraj dene. 36 hazır poz ve otomatik lens ayarların seni bekliyor.',
-    goldenTitle: 'POZ — Altın Saat Işığı',
+    goldenTitle: 'Pozora — Altın Saat Işığı',
     goldenBody: 'Yumuşak gün batımı ışığı için 35mm veya 50mm lensinle hayalindeki kareyi yakala.',
   },
   en: {
-    dailyTitle: 'POZ — Daily Pose Inspiration',
+    dailyTitle: 'Pozora — Daily Pose Inspiration',
     dailyBody: 'Try a new editorial frame today. 36 curated poses and automatic lens presets are ready.',
-    goldenTitle: 'POZ — Golden Hour Light',
+    goldenTitle: 'Pozora — Golden Hour Light',
     goldenBody: 'Soft sunset light is ideal—open your 35mm or 50mm viewfinder and capture your vision.',
   },
   de: {
-    dailyTitle: 'POZ — Posen-Inspiration des Tages',
+    dailyTitle: 'Pozora — Posen-Inspiration des Tages',
     dailyBody: 'Entdecke einen neuen Bildausschnitt. 36 kuratierte Posen und Objektiv-Presets warten auf dich.',
-    goldenTitle: 'POZ — Goldene Stunde',
-    goldenBody: 'Perfektes weiches Licht für 35mm oder 50mm Aufnahmen. Öffne POZ und fang dein Bild ein.',
+    goldenTitle: 'Pozora — Goldene Stunde',
+    goldenBody: 'Perfektes weiches Licht für 35mm oder 50mm Aufnahmen. Öffne Pozora und fang dein Bild ein.',
   },
   fr: {
-    dailyTitle: 'POZ — Inspiration Pose du Jour',
+    dailyTitle: 'Pozora — Inspiration Pose du Jour',
     dailyBody: 'Essayez un nouveau cadrage éditorial. 36 poses et préréglages optiques vous attendent.',
-    goldenTitle: 'POZ — Lumière Dorée',
+    goldenTitle: 'Pozora — Lumière Dorée',
     goldenBody: 'La lumière douce du soir est idéale avec votre optique 35mm ou 50mm.',
   },
   es: {
-    dailyTitle: 'POZ — Inspiración de Pose Diaria',
+    dailyTitle: 'Pozora — Inspiración de Pose Diaria',
     dailyBody: 'Prueba un nuevo encuadre editorial. 36 poses curadas y lentes automáticos te esperan.',
-    goldenTitle: 'POZ — Luz de Hora Dorada',
+    goldenTitle: 'Pozora — Luz de Hora Dorada',
     goldenBody: 'Aprovecha la luz cálida del atardecer con tu lente de 35mm o 50mm.',
   },
   it: {
-    dailyTitle: 'POZ — Ispirazione Posa del Giorno',
+    dailyTitle: 'Pozora — Ispirazione Posa del Giorno',
     dailyBody: 'Prova una nuova inquadratura editoriale. 36 pose curate e preset ottici ti aspettano.',
-    goldenTitle: 'POZ — Luce dell’Ora d’Oro',
+    goldenTitle: 'Pozora — Luce dell’Ora d’Oro',
     goldenBody: 'La luce morbida del tramonto è perfetta per il tuo obiettivo 35mm o 50mm.',
   },
 };

@@ -50,6 +50,7 @@ import { PhotoCompareModal } from './components/PhotoCompareModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { SYSTEM_COPY } from './i18n/systemTranslations';
 import { syncBackgroundNotifications } from './services/notificationService';
+import { autoSaveShotToPhotos } from './services/platformService';
 
 function resolveInitialTab(): AppTab {
   if (typeof window === 'undefined') return 'discover';
@@ -68,6 +69,14 @@ function resolveInitialTab(): AppTab {
 
 export default function App() {
   const [hydrated, setHydrated] = useState(false);
+  const [galleryNotice, setGalleryNotice] = useState('');
+  useEffect(() => {
+    if (!galleryNotice) return;
+    const timer = window.setTimeout(() => setGalleryNotice(''), 5000);
+    return () => window.clearTimeout(timer);
+  }, [galleryNotice]);
+  const [storageLoadError, setStorageLoadError] = useState(false);
+  const [storageAttempt, setStorageAttempt] = useState(0);
   const [showSplash, setShowSplash] = useState(true);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [activeTab, setActiveTab] = useState<AppTab>(() => resolveInitialTab());
@@ -118,7 +127,7 @@ export default function App() {
         ? { ...loadedSettings, premiumPreviewEnabled: false }
         : loadedSettings;
       if (loadedSettings.premiumPreviewEnabled) {
-        void saveSettings(normalizedSettings);
+        void saveSettings(normalizedSettings).catch(() => undefined);
       }
       const [loadedFavs, loadedCols, loadedRefs, loadedPhotos] = await Promise.all([
         loadDiscoverFavorites(),
@@ -132,12 +141,15 @@ export default function App() {
       setCollections(loadedCols);
       setReferences(loadedRefs);
       setPhotos(loadedPhotos);
+      setStorageLoadError(false);
       setHydrated(true);
-    })();
+    })().catch(() => {
+      if (mounted) setStorageLoadError(true);
+    });
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [storageAttempt]);
 
   // Keep <html lang> synchronized with selected language
   useEffect(() => {
@@ -147,7 +159,7 @@ export default function App() {
   // Synchronize closed-app background notification schedule with Service Worker & Capacitor
   useEffect(() => {
     if (!hydrated) return;
-    void syncBackgroundNotifications(settings);
+    void syncBackgroundNotifications(settings).catch(() => undefined);
   }, [
     hydrated,
     settings.language,
@@ -344,8 +356,16 @@ export default function App() {
   const handlePhotoCaptured = useCallback(async (photo: CapturedPhoto) => {
     await savePhoto(photo);
     setPhotos((prev) => [photo, ...prev]);
+    setGalleryNotice('');
     setEditingPhoto(photo);
-  }, []);
+    // The capture has already been archived locally. OS permission revocation
+    // or an export error must not lose that photo or block opening the editor.
+    void autoSaveShotToPhotos(settings.autoSaveToPhotos, photo.editedDataUrl).catch((error: unknown) => {
+      const denied = typeof error === 'object' && error !== null && 'code' in error && error.code === 'PHOTO_PERMISSION';
+      if (denied) handleUpdateSettings({ autoSaveToPhotos: false });
+      setGalleryNotice(denied ? t.settings.autoSavePermissionLost : t.settings.autoSaveFailed);
+    });
+  }, [settings.autoSaveToPhotos, handleUpdateSettings, t.settings.autoSavePermissionLost, t.settings.autoSaveFailed]);
 
   const handleSavePhotoUpdate = useCallback(async (updated: CapturedPhoto) => {
     await savePhoto(updated);
@@ -451,10 +471,31 @@ export default function App() {
     <div className="min-h-[100dvh] w-full bg-[#080809] text-[#F3F4F6] relative">
       {/* Subtle Monochrome Offline Banner */}
       <OfflineIndicator label={sysCopy.offlineMode} />
+      {galleryNotice && (
+        <div role="status" className="pointer-events-none fixed z-[80] inset-x-4 top-[calc(env(safe-area-inset-top)+4.25rem)] mx-auto max-w-sm bg-[#E1E3E7] px-4 py-3 text-sm text-[#080809] shadow-lg">
+          {galleryNotice}
+        </div>
+      )}
 
       {/* Splash Screen */}
       {showSplash && (
         <SplashScreen slogan={t.slogan} onFinish={() => setShowSplash(false)} />
+      )}
+
+      {!showSplash && !hydrated && (
+        <main className="min-h-[100dvh] flex flex-col justify-center items-center gap-5 px-6 text-center">
+          {storageLoadError ? (
+            <>
+              <p role="alert" className="max-w-xs text-sm text-[#C9CDD3]">{t.common.localStorageLoadFailed}</p>
+              <button type="button" className="min-h-11 px-4 bg-[#E1E3E7] text-[#080809] font-semibold"
+                onClick={() => { setStorageLoadError(false); setStorageAttempt((value) => value + 1); }}>
+                {t.common.retry}
+              </button>
+            </>
+          ) : (
+            <p role="status" className="text-sm text-[#C9CDD3]">{t.common.loading}</p>
+          )}
+        </main>
       )}
 
       {/* First-Time Onboarding */}
@@ -518,7 +559,7 @@ export default function App() {
               onEditPhoto={setEditingPhoto}
               onComparePhoto={setComparingPhoto}
               onUseAsReference={(photo) =>
-                handleOpenInCamera(photo.editedDataUrl, photo.referenceName || 'POZ')
+                handleOpenInCamera(photo.editedDataUrl, photo.referenceName || 'Pozora')
               }
               onRequirePremium={openPremiumModal}
               onOpenCamera={handleOpenCameraTab}
@@ -582,7 +623,7 @@ export default function App() {
         />
       )}
 
-      {/* POZ Premium Modal */}
+      {/* Pozora Premium Modal */}
       {showPremium && (
         <PremiumScreen
           t={t}

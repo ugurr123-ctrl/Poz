@@ -1,7 +1,7 @@
 import { FilterId, OverlayMode } from '../types';
 
 /**
- * Master toggle for POZ Premium paywall & restrictions.
+ * Master toggle for Pozora Premium paywall & restrictions.
  * Set to false to keep Premium restrictions passive so all features work without paywall prompts.
  * Flip to true when launching StoreKit / Google Play Billing subscriptions.
  */
@@ -47,7 +47,7 @@ export const STORE_PLANS: StoreProductPlan[] = [
 ];
 
 /**
- * Free vs Premium Feature Definitions (strictly aligned with POZ product tiers)
+ * Free vs Premium Feature Definitions (strictly aligned with Pozora product tiers)
  */
 export const FREE_FILTERS: ReadonlySet<FilterId> = new Set<FilterId>([
   'original',

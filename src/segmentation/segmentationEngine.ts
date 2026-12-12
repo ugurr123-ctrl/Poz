@@ -33,6 +33,9 @@ async function getSegmenter(): Promise<ImageSegmenter> {
         outputCategoryMask: false,
         outputConfidenceMasks: true,
       });
+    }).catch((error) => {
+      segmenterPromise = null;
+      throw error;
     });
   }
   return segmenterPromise;
@@ -77,15 +80,20 @@ export async function segmentReferencePerson(
   const segmenter = await getSegmenter();
   const result = segmenter.segment(srcCanvas);
 
-  const confidenceMask = result.confidenceMasks?.[0];
-  if (!confidenceMask) {
+  // The Selfie Segmenter outputs background at index 0 and person at index 1.
+  // Copy the data before releasing the MediaPipe-owned mask resources.
+  let maskData: Float32Array;
+  let maskW: number;
+  let maskH: number;
+  try {
+    const confidenceMask = result.confidenceMasks?.[1];
+    if (!confidenceMask) throw new Error('No person confidence mask produced by segmenter');
+    maskData = new Float32Array(confidenceMask.getAsFloat32Array());
+    maskW = confidenceMask.width;
+    maskH = confidenceMask.height;
+  } finally {
     result.close();
-    throw new Error('No confidence mask produced by segmenter');
   }
-
-  const maskData = confidenceMask.getAsFloat32Array();
-  const maskW = confidenceMask.width;
-  const maskH = confidenceMask.height;
 
   const srcPixels = srcCtx.getImageData(0, 0, w, h);
   const silCanvas = document.createElement('canvas');
@@ -154,7 +162,6 @@ export async function segmentReferencePerson(
   }
   outCtx.putImageData(outData, 0, 0);
 
-  result.close();
 
   return {
     silhouetteDataUrl: silCanvas.toDataURL('image/png'),

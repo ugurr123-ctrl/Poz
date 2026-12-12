@@ -18,8 +18,8 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
-          name: 'POZ — Premium Camera & Pose Guide',
-          short_name: 'POZ',
+          name: 'Pozora: Pose Camera',
+          short_name: 'Pozora',
           description: 'Hayalindeki kareyi yakala. Capture your vision.',
           theme_color: '#080809',
           background_color: '#080809',

@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.ugurbilgin.poz',
-  appName: 'POZ',
+  appName: 'Pozora',
   webDir: 'dist'
 };
 

@@ -1,3 +1,4 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { CameraQuality, Language } from '../types';
 import { getLocaleTag } from '../i18n/translations';
 
@@ -79,7 +80,7 @@ export function getQualityResolution(quality: CameraQuality): { width: number; h
   }
 }
 
-export function downloadDataUrl(dataUrl: string, filename: string): void {
+function downloadDataUrl(dataUrl: string, filename: string): void {
   const link = document.createElement('a');
   link.href = dataUrl;
   link.download = filename;
@@ -94,26 +95,60 @@ export async function dataUrlToFile(dataUrl: string, filename: string): Promise<
   return new File([blob], filename, { type: blob.type || 'image/jpeg' });
 }
 
-export async function shareImageDataUrl(
+interface NativePhotoExport {
+  requestAddPermission(): Promise<{ granted: boolean }>;
+  save(options: { dataUrl: string; allowPrompt?: boolean }): Promise<void>;
+  share(options: { dataUrl: string; filename: string }): Promise<{ completed: boolean }>;
+}
+
+const photoExport = registerPlugin<NativePhotoExport>('PozPhotoExport');
+
+export function supportsDevicePhotoLibrary(): boolean {
+  return Capacitor.getPlatform() === 'ios' && Capacitor.isPluginAvailable('PozPhotoExport');
+}
+
+export async function requestDevicePhotoPermission(): Promise<boolean> {
+  if (!supportsDevicePhotoLibrary()) return false;
+  const { granted } = await photoExport.requestAddPermission();
+  return granted;
+}
+
+export async function autoSaveShotToPhotos(enabled: boolean, dataUrl: string): Promise<boolean> {
+  if (!enabled || !supportsDevicePhotoLibrary()) return false;
+  if (!dataUrl.startsWith('data:image/jpeg;base64,')) throw new Error('Invalid image');
+  await photoExport.save({ dataUrl, allowPrompt: false });
+  return true;
+}
+
+export type PhotoExportResult = 'saved' | 'shared' | 'downloaded' | 'cancelled';
+
+export async function exportPhoto(
+  mode: 'download' | 'share',
   dataUrl: string,
-  filename: string,
-  title: string
-): Promise<'shared' | 'downloaded'> {
-  try {
-    if (typeof navigator !== 'undefined' && 'share' in navigator) {
-      const file = await dataUrlToFile(dataUrl, filename);
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          title,
-          files: [file],
-        });
-        return 'shared';
-      }
+  filename: string
+): Promise<PhotoExportResult> {
+  if (!dataUrl.startsWith('data:image/')) throw new Error('Invalid image');
+  if (Capacitor.getPlatform() === 'ios') {
+    if (mode === 'download') {
+      await photoExport.save({ dataUrl });
+      return 'saved';
     }
-  } catch (err) {
-    // User cancelled share sheet
-    if (err instanceof Error && err.name === 'AbortError') {
-      return 'shared';
+    const { completed } = await photoExport.share({ dataUrl, filename });
+    return completed ? 'shared' : 'cancelled';
+  }
+
+  if (mode === 'share' && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+    const file = await dataUrlToFile(dataUrl, filename);
+    if (navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ title: 'Pozora', files: [file] });
+        return 'shared';
+      } catch (error) {
+        if (typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError') {
+          return 'cancelled';
+        }
+        throw error;
+      }
     }
   }
   downloadDataUrl(dataUrl, filename);

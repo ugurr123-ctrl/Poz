@@ -213,6 +213,7 @@ export interface AppSettings {
   haptics: boolean;
   autoCaptureThreshold: number;
   saveOriginalCopy: boolean;
+  autoSaveToPhotos: boolean;
   defaultDateStamp: boolean;
   showAlbumMetadata: boolean;
   onboardingCompleted: boolean;

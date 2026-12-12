@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>POZ</string>
+        <string>Pozora</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -23,7 +23,9 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSCameraUsageDescription</key>
-	<string>POZ uses the camera to show your live pose guide and take photos when you choose.</string>
+	<string>Pozora uses the camera to show your live pose guide and take photos when you choose.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Pozora adds shots to Photos when you save them or enable automatic saving.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

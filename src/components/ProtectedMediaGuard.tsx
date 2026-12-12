@@ -4,7 +4,7 @@ import { useScreenProtection } from '../services/screenProtection';
 
 interface ProtectedMediaGuardProps {
   active: boolean;
-  /** Render diagonal monochrome POZ PRO security pattern over live DOM media (e.g. camera video) */
+  /** Render diagonal monochrome Pozora PRO security pattern over live DOM media (e.g. camera video) */
   showPatternOverlay?: boolean;
   /** Compact banner label when protected preview is active */
   bannerText: string;
@@ -88,7 +88,7 @@ export const ProtectedMediaGuard: React.FC<ProtectedMediaGuardProps> = ({
                   letterSpacing="3"
                   fontWeight="600"
                 >
-                  POZ PRO · PREVIEW
+                  Pozora PRO · PREVIEW
                 </text>
               </pattern>
             </defs>

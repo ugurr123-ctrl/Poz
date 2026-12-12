@@ -3,7 +3,8 @@ import { ChevronLeft, Download, Share2 } from 'lucide-react';
 import { CapturedPhoto, CompareMode } from '../types';
 import { TranslationSchema } from '../i18n/translations';
 import { renderComparisonTemplate } from '../filters/analogFilters';
-import { downloadDataUrl, shareImageDataUrl } from '../services/platformService';
+import { usePhotoExport } from '../services/usePhotoExport';
+import { Capacitor } from '@capacitor/core';
 
 interface PhotoCompareModalProps {
   photo: CapturedPhoto;
@@ -20,29 +21,22 @@ export const PhotoCompareModal: React.FC<PhotoCompareModalProps> = ({
   const [sliderPos, setSliderPos] = useState(50);
   const [ghostOpacity, setGhostOpacity] = useState(45);
   const [includeBrandMark, setIncludeBrandMark] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const { exporting, exportMessage, runExport } = usePhotoExport(t);
 
   const refUrl = photo.referenceDataUrl;
 
   const handleExport = async (action: 'download' | 'share') => {
     if (!refUrl) return;
-    setExporting(true);
-    try {
-      const compositeUrl = await renderComparisonTemplate(
+    await runExport(
+      action,
+      () => renderComparisonTemplate(
         refUrl,
         photo.editedDataUrl,
         { refLabel: t.compare.reference, capLabel: t.compare.captured },
         includeBrandMark
-      );
-      const filename = `POZ_Compare_${Date.now()}.jpg`;
-      if (action === 'download') {
-        downloadDataUrl(compositeUrl, filename);
-      } else {
-        await shareImageDataUrl(compositeUrl, filename, 'POZ');
-      }
-    } finally {
-      setExporting(false);
-    }
+      ),
+      `POZ_Compare_${Date.now()}.jpg`
+    );
   };
 
   return (
@@ -208,7 +202,7 @@ export const PhotoCompareModal: React.FC<PhotoCompareModalProps> = ({
         )}
       </div>
 
-      {/* Share & Optional POZ Brand Mark Footer */}
+      {/* Share & Optional Pozora Brand Mark Footer */}
       {refUrl && (
         <div className="border-t poz-hairline bg-[#101012] pb-safe">
           <div className="p-4 max-w-2xl mx-auto w-full space-y-3">
@@ -222,6 +216,7 @@ export const PhotoCompareModal: React.FC<PhotoCompareModalProps> = ({
               />
             </label>
 
+            {exportMessage && <p role="status" className="text-xs text-[#E1E3E7]">{exportMessage}</p>}
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
@@ -230,7 +225,7 @@ export const PhotoCompareModal: React.FC<PhotoCompareModalProps> = ({
                 className="h-11 px-2 border poz-hairline bg-[#080809] text-xs font-medium text-[#E1E3E7] flex items-center justify-center gap-1.5 min-w-0 active:scale-[0.98]"
               >
                 <Download className="w-4 h-4 shrink-0" />
-                <span className="truncate">{t.compare.exportTemplate}</span>
+                <span className="truncate">{Capacitor.getPlatform() === 'ios' ? t.albums.saveToDevice : t.compare.exportTemplate}</span>
               </button>
               <button
                 type="button"

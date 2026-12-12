@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   haptics: true,
   autoCaptureThreshold: 90,
   saveOriginalCopy: true,
+  autoSaveToPhotos: false,
   defaultDateStamp: false,
   showAlbumMetadata: true,
   onboardingCompleted: false,
@@ -81,8 +82,13 @@ async function runTx<T>(
     const tx = db.transaction(storeName, mode);
     const store = tx.objectStore(storeName);
     const req = operation(store);
-    req.onsuccess = () => resolve(req.result);
+    // A request can succeed before the transaction commits. Wait for commit so
+    // an abort after a successful put is never reported as a saved photo.
+    let result: T;
+    req.onsuccess = () => { result = req.result; };
     req.onerror = () => reject(req.error);
+    tx.oncomplete = () => resolve(result);
+    tx.onabort = () => reject(tx.error ?? new DOMException('Storage transaction aborted', 'AbortError'));
   });
 }
 
@@ -190,6 +196,7 @@ export async function loadCollections(language = DEFAULT_SETTINGS.language): Pro
     }
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new DOMException('Storage transaction aborted', 'AbortError'));
   });
 
   return seeded;
@@ -252,5 +259,6 @@ export async function clearAllLocalData(preserveSettings?: AppSettings): Promise
     }
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new DOMException('Storage transaction aborted', 'AbortError'));
   });
 }

@@ -145,8 +145,11 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
   const [silhouetteUrl, setSilhouetteUrl] = useState<string | null>(null);
   const [outlineUrl, setOutlineUrl] = useState<string | null>(null);
   const [refLandmarks, setRefLandmarks] = useState<NormalizedLandmark[] | null>(null);
-  const [analyzingRef, setAnalyzingRef] = useState(false);
-  const [modelNotice, setModelNotice] = useState<string | null>(null);
+  const [segmentBusy, setSegmentBusy] = useState(false);
+  const [poseBusy, setPoseBusy] = useState(false);
+  const [segmentNotice, setSegmentNotice] = useState<string | null>(null);
+  const [poseNotice, setPoseNotice] = useState<string | null>(null);
+
 
   // Pose Assistant, Auto-Capture & Voice Mode
   const [poseAssistantOn, setPoseAssistantOn] = useState(false);
@@ -155,6 +158,10 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
   const [voiceModeOn, setVoiceModeOn] = useState(false);
   const [poseMatch, setPoseMatch] = useState<PoseMatchResult | null>(null);
   const [autoMatchedBanner, setAutoMatchedBanner] = useState(false);
+  const wantsSegment = overlayMode === 'silhouette' || overlayMode === 'outline';
+  const wantsPose = overlayMode === 'skeleton' || poseAssistantOn;
+  const analyzingRef = (wantsSegment && segmentBusy) || (wantsPose && poseBusy);
+  const modelNotice = (wantsSegment ? segmentNotice : null) || (wantsPose ? poseNotice : null);
 
   // Capture & UX states
   const [countdown, setCountdown] = useState<number | null>(null);
@@ -164,6 +171,8 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
   const [cameraBanner, setCameraBanner] = useState<string | null>(null);
   const [premiumCapturePrompt, setPremiumCapturePrompt] = useState(false);
 
+  const captureInProgress = useRef(false);
+  const bannerTimerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const viewfinderRef = useRef<HTMLDivElement | null>(null);
   const thumbCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -224,21 +233,38 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
     setAutoThreshold(settings.autoCaptureThreshold);
   }, [settings.autoCaptureThreshold]);
 
-  // Stop speech when leaving camera & ensure quick effects strip is ready when opening normal camera
+  const showCameraBanner = useCallback((message: string, durationMs: number) => {
+    if (bannerTimerRef.current !== null) window.clearTimeout(bannerTimerRef.current);
+    setCameraBanner(message);
+    bannerTimerRef.current = window.setTimeout(() => {
+      setCameraBanner(null);
+      bannerTimerRef.current = null;
+    }, durationMs);
+  }, []);
+
+  // A paused camera must not continue a timed shot or voice guidance in the background.
   useEffect(() => {
-    if (!active) {
+    if (!active || status !== 'ready') {
       voiceEngineRef.current.stop();
-      if (countdownTimerRef.current) {
+      if (countdownTimerRef.current !== null) {
         window.clearInterval(countdownTimerRef.current);
         countdownTimerRef.current = null;
       }
       setCountdown(null);
       setLiveThumbUrl(null);
-    } else if (!activeReference) {
+    }
+  }, [active, status]);
+
+  useEffect(() => {
+    if (active && !activeReference) {
       setShowQuickEffects(true);
       setActiveDrawer('none');
     }
   }, [active, activeReference]);
+
+  useEffect(() => () => {
+    if (bannerTimerRef.current !== null) window.clearTimeout(bannerTimerRef.current);
+  }, []);
 
   // Sample a tiny 96x96 live camera frame every ~1.2s so circular effect bubbles preview the user's real scene
   const effectsStripVisible =
@@ -353,7 +379,8 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
     setOutlineUrl(null);
     setRefLandmarks(null);
     setPoseMatch(null);
-    setModelNotice(null);
+    setSegmentNotice(null);
+    setPoseNotice(null);
     setGhostTransform({
       ...DEFAULT_GHOST_TRANSFORM,
       opacity: settings.defaultGhostOpacity,
@@ -366,85 +393,76 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       setFilterId(preset.filterId);
       setDateStamp(Boolean(preset.dateStamp));
       const matchedFilter = getFilterById(preset.filterId);
-      setCameraBanner(
-        `${t.camera.autoPresetApplied}: ${preset.focalMm}mm · ${matchedFilter.name} · ${preset.aspectRatio}`
+      showCameraBanner(
+        `${t.camera.autoPresetApplied}: ${preset.focalMm}mm · ${matchedFilter.name} · ${preset.aspectRatio}`,
+        3200
       );
-      const id = window.setTimeout(() => setCameraBanner(null), 3200);
-      return () => window.clearTimeout(id);
     }
   }, [
     activeReference?.dataUrl,
     activeReference?.preset,
     settings.defaultGhostOpacity,
     t.camera.autoPresetApplied,
+    showCameraBanner,
   ]);
 
-  // Run on-device MediaPipe ImageSegmenter when Silhouette or Outline is selected
+  // Segmentation and pose inference can overlap; resolve and cancel them independently.
+  const referenceSource = activeReference?.dataUrl;
   useEffect(() => {
-    if (!active || !activeReference) return;
-    if ((overlayMode === 'silhouette' || overlayMode === 'outline') && !silhouetteUrl) {
-      let cancelled = false;
-      setAnalyzingRef(true);
-      setModelNotice(null);
-      segmentReferencePerson(activeReference.dataUrl)
-        .then((res) => {
-          if (cancelled) return;
-          setSilhouetteUrl(res.silhouetteDataUrl);
-          setOutlineUrl(res.outlineDataUrl);
-        })
-        .catch(() => {
-          if (cancelled) return;
-          setModelNotice(t.camera.modelUnavailable);
-        })
-        .finally(() => {
-          if (!cancelled) setAnalyzingRef(false);
-        });
-      return () => {
-        cancelled = true;
-      };
+    if (!active || !referenceSource || !wantsSegment || silhouetteUrl) {
+      setSegmentBusy(false);
+      return;
     }
-  }, [active, activeReference, overlayMode, silhouetteUrl, t.camera.modelUnavailable]);
 
-  // Run on-device MediaPipe PoseLandmarker on reference image when Skeleton or Pose Assistant is active
+    let cancelled = false;
+    setSegmentBusy(true);
+    setSegmentNotice(null);
+    segmentReferencePerson(referenceSource)
+      .then((result) => {
+        if (cancelled) return;
+        setSilhouetteUrl(result.silhouetteDataUrl);
+        setOutlineUrl(result.outlineDataUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setSegmentNotice(t.camera.modelUnavailable);
+      })
+      .finally(() => {
+        if (!cancelled) setSegmentBusy(false);
+      });
+    return () => { cancelled = true; };
+  }, [active, referenceSource, wantsSegment, silhouetteUrl, t.camera.modelUnavailable]);
+
   useEffect(() => {
-    if (!active || !activeReference) return;
-    if ((overlayMode === 'skeleton' || poseAssistantOn) && !refLandmarks) {
-      let cancelled = false;
-      setAnalyzingRef(true);
-      setModelNotice(null);
-      detectReferencePose(activeReference.dataUrl)
-        .then((lms) => {
-          if (cancelled) return;
-          setRefLandmarks(lms);
-          if (!lms) {
-            setModelNotice(t.camera.guidance.low_confidence);
-          }
-        })
-        .catch(() => {
-          if (cancelled) return;
-          setModelNotice(t.camera.modelUnavailable);
-        })
-        .finally(() => {
-          if (!cancelled) setAnalyzingRef(false);
-        });
-      return () => {
-        cancelled = true;
-      };
+    if (!active || !referenceSource || !wantsPose || refLandmarks) {
+      setPoseBusy(false);
+      return;
     }
-  }, [
-    active,
-    activeReference,
-    overlayMode,
-    poseAssistantOn,
-    refLandmarks,
-    t.camera.modelUnavailable,
-    t.camera.guidance.low_confidence,
-  ]);
+
+    let cancelled = false;
+    setPoseBusy(true);
+    setPoseNotice(null);
+    detectReferencePose(referenceSource)
+      .then((landmarks) => {
+        if (cancelled) return;
+        setRefLandmarks(landmarks);
+        if (!landmarks) setPoseNotice(t.camera.guidance.low_confidence);
+      })
+      .catch(() => {
+        if (!cancelled) setPoseNotice(t.camera.modelUnavailable);
+      })
+      .finally(() => {
+        if (!cancelled) setPoseBusy(false);
+      });
+    return () => { cancelled = true; };
+  }, [active, referenceSource, wantsPose, refLandmarks, t.camera.modelUnavailable, t.camera.guidance.low_confidence]);
 
   const executeCapture = useCallback(
     async (forceFreeOriginal = false) => {
       const video = videoRef.current;
-      if (!video || status !== 'ready' || isCapturing) return;
+      if (!video || status !== 'ready' || captureInProgress.current ||
+          document.visibilityState === 'hidden' || !video.srcObject ||
+          video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+      const stream = video.srcObject;
 
       if (isPreviewingPremiumEffect && !forceFreeOriginal) {
         setPremiumCapturePrompt(true);
@@ -456,26 +474,24 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       const appliedIntensity = forceFreeOriginal ? 100 : filterIntensity;
       const evBrightnessAdjustment = Math.round(evBias * 42);
 
+      captureInProgress.current = true;
       setIsCapturing(true);
-
-      // Front-camera soft screen flash (Retina-style illumination before frame capture)
-      const useSelfieScreenFlash =
-        facingMode === 'user' && !capabilities.torch && screenFlashOn;
-      if (useSelfieScreenFlash) {
-        setScreenFlashPulse(true);
-        await new Promise((r) => window.setTimeout(r, 170));
-      }
-
-      setShutterFlash(true);
-      triggerHaptic(18, settings.haptics);
-      playShutterSound(settings.shutterSound);
-
-      window.setTimeout(() => {
-        setShutterFlash(false);
-        setScreenFlashPulse(false);
-      }, 145);
+      let capturedFrame = false;
 
       try {
+        // Do not capture a new stream if the user leaves/swaps lenses during the selfie flash.
+        const useSelfieScreenFlash = facingMode === 'user' && !capabilities.torch && screenFlashOn;
+        if (useSelfieScreenFlash) {
+          setScreenFlashPulse(true);
+          await new Promise((resolve) => window.setTimeout(resolve, 170));
+        }
+        if (video.srcObject !== stream || document.hidden || video.readyState < 2) return;
+
+        setShutterFlash(true);
+        triggerHaptic(18, settings.haptics);
+        playShutterSound(settings.shutterSound);
+        window.setTimeout(() => setShutterFlash(false), 145);
+
         const captureEdits = {
           ...DEFAULT_EDITS,
           filterId: appliedFilterId,
@@ -526,22 +542,22 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
           collectionIds: [],
         };
 
-        if (voiceModeOn) {
+        capturedFrame = true;
+        await onPhotoCaptured(photo);
+        if (voiceModeOn && !document.hidden) {
           voiceEngineRef.current.speak(t.camera.voice.captured, settings.language, true);
         }
-
-        await onPhotoCaptured(photo);
       } catch {
-        setCameraBanner(t.camera.noCameraFound);
-        window.setTimeout(() => setCameraBanner(null), 2600);
+        showCameraBanner(capturedFrame ? t.common.localPhotoSaveFailed : t.camera.noCameraFound, 2600);
       } finally {
+        captureInProgress.current = false;
+        setScreenFlashPulse(false);
         setIsCapturing(false);
       }
     },
     [
       videoRef,
       status,
-      isCapturing,
       isPreviewingPremiumEffect,
       settings.haptics,
       settings.shutterSound,
@@ -562,6 +578,8 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       voiceModeOn,
       t.camera.voice.captured,
       t.camera.noCameraFound,
+      t.common.localPhotoSaveFailed,
+      showCameraBanner,
       onPhotoCaptured,
     ]
   );
@@ -581,6 +599,8 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
         return;
       }
 
+      const countdownStream = videoRef.current?.srcObject;
+      if (!countdownStream) return;
       let remaining = seconds;
       setCountdown(remaining);
       if (voiceModeOn && remaining === 3) {
@@ -588,6 +608,12 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       }
 
       countdownTimerRef.current = window.setInterval(() => {
+        if (document.hidden || videoRef.current?.srcObject !== countdownStream) {
+          if (countdownTimerRef.current !== null) window.clearInterval(countdownTimerRef.current);
+          countdownTimerRef.current = null;
+          setCountdown(null);
+          return;
+        }
         remaining -= 1;
         if (remaining <= 0) {
           if (countdownTimerRef.current) {
@@ -613,6 +639,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
     },
     [
       executeCapture,
+      videoRef,
       isPreviewingPremiumEffect,
       settings.haptics,
       settings.language,
@@ -911,8 +938,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       return;
     }
     if (!voiceEngineRef.current.isSupported()) {
-      setCameraBanner(t.camera.voiceUnsupported);
-      window.setTimeout(() => setCameraBanner(null), 3200);
+      showCameraBanner(t.camera.voiceUnsupported, 3200);
       return;
     }
     const next = !voiceModeOn;
@@ -1421,10 +1447,10 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
           )}
 
           {/* Analyzing / Auto-Preset Toast inside viewfinder */}
-          {(analyzingRef || modelNotice || cameraBanner) && !poseAssistantOn && (
+          {(cameraBanner || (!poseAssistantOn && (analyzingRef || modelNotice))) && (
             <div className="absolute bottom-14 left-4 right-4 z-20 flex justify-center pointer-events-none">
               <div className="px-3.5 py-2 bg-[#080809]/88 backdrop-blur-md border poz-hairline-strong text-xs text-[#E1E3E7] text-center">
-                {analyzingRef ? t.camera.analyzingRef : cameraBanner || modelNotice}
+                {cameraBanner || (analyzingRef ? t.camera.analyzingRef : modelNotice)}
               </div>
             </div>
           )}

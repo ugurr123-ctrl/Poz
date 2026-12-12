@@ -11,12 +11,11 @@ interface CachedCameraSession {
 
 const STORAGE_PERM_KEY = 'poz_camera_permission_granted_v1';
 const STORAGE_DEVICE_PREFIX = 'poz_camera_device_id_';
-const IDLE_RELEASE_MS = 90_000;
 
 let cachedSession: CachedCameraSession | null = null;
-let inFlightPromise: Promise<MediaStream> | null = null;
-let inFlightKey = '';
-let idleReleaseTimer: number | null = null;
+let inFlight: { key: string; promise: Promise<MediaStream>; signal?: AbortSignal } | null = null;
+let generation = 0;
+let suspended = false;
 let lifecycleListenersBound = false;
 
 function readStorage(key: string): string | null {
@@ -43,11 +42,14 @@ function removeStorage(key: string): void {
   }
 }
 
-function clearIdleTimer(): void {
-  if (idleReleaseTimer !== null) {
-    window.clearTimeout(idleReleaseTimer);
-    idleReleaseTimer = null;
-  }
+function stopStream(stream: MediaStream): void {
+  stream.getTracks().forEach((track) => {
+    try { track.stop(); } catch { /* Hardware already unavailable */ }
+  });
+}
+
+function requestAborted(): DOMException {
+  return new DOMException('Camera request no longer active', 'AbortError');
 }
 
 function isStreamLive(stream: MediaStream | null): boolean {
@@ -60,25 +62,15 @@ function bindGlobalLifecycle(): void {
   if (lifecycleListenersBound || typeof window === 'undefined') return;
   lifecycleListenersBound = true;
 
-  // Release camera tracks cleanly when the user leaves/closes the browser page
   window.addEventListener('pagehide', () => {
+    suspended = true;
     releaseCameraSession();
   });
-
-  // When app goes to background, pause tracks immediately and release after idle grace period
+  window.addEventListener('pageshow', () => {
+    suspended = false;
+  });
   document.addEventListener('visibilitychange', () => {
-    if (!cachedSession) return;
-    if (document.visibilityState === 'hidden') {
-      cachedSession.stream.getVideoTracks().forEach((t) => {
-        t.enabled = false;
-      });
-      clearIdleTimer();
-      idleReleaseTimer = window.setTimeout(() => {
-        if (document.visibilityState === 'hidden') {
-          releaseCameraSession();
-        }
-      }, 45_000);
-    }
+    if (document.visibilityState === 'hidden') releaseCameraSession();
   });
 }
 
@@ -110,7 +102,7 @@ export async function queryCameraPermission(): Promise<CameraPermissionState> {
     }
   }
 
-  // 2. Active warm stream check
+  // 2. Current hardware stream
   if (cachedSession && isStreamLive(cachedSession.stream)) {
     writeStorage(STORAGE_PERM_KEY, '1');
     return 'granted';
@@ -139,43 +131,30 @@ export function hasPreviouslyGrantedCamera(): boolean {
   return readStorage(STORAGE_PERM_KEY) === '1';
 }
 
-/**
- * Acquires or instantaneously resumes the persistent live camera stream.
- * - Reuses the already-warm stream across tab switches & photo editing (zero re-prompt, <16ms resume).
- * - Deduplicates concurrent calls (React StrictMode safe).
- * - Remembers the last granted deviceId per facingMode so returning sessions bind directly without friction.
- */
+/** Only a current, foreground camera request may keep a hardware stream active. */
 export async function acquireCameraStream(options: {
   facingMode: 'user' | 'environment';
   quality: CameraQuality;
+  signal?: AbortSignal;
 }): Promise<MediaStream> {
   bindGlobalLifecycle();
-  clearIdleTimer();
+  const { facingMode, quality, signal } = options;
+  if (suspended || document.visibilityState === 'hidden' || signal?.aborted) throw requestAborted();
 
-  const { facingMode, quality } = options;
-
-  // Fast path: reuse warm stream for the exact facingMode & quality with ZERO getUserMedia calls
-  if (
-    cachedSession &&
-    cachedSession.facingMode === facingMode &&
-    cachedSession.quality === quality &&
-    isStreamLive(cachedSession.stream)
-  ) {
-    cachedSession.stream.getVideoTracks().forEach((track) => {
-      track.enabled = true;
-    });
+  if (cachedSession?.facingMode === facingMode && cachedSession.quality === quality &&
+      isStreamLive(cachedSession.stream) && !signal) {
     return cachedSession.stream;
   }
 
-  const requestKey = `${facingMode}:${quality}`;
-  if (inFlightPromise && inFlightKey === requestKey) {
-    return inFlightPromise;
-  }
+  const key = `${facingMode}:${quality}`;
+  if (inFlight?.key === key && inFlight.signal === signal) return inFlight.promise;
 
-  // Release previous lens/quality stream before opening the new lens
-  if (cachedSession) {
-    releaseCameraSession();
-  }
+  releaseCameraSession();
+  const requestGeneration = generation;
+  const assertCurrent = () => {
+    if (generation !== requestGeneration || suspended ||
+        document.visibilityState === 'hidden' || signal?.aborted) throw requestAborted();
+  };
 
   const { width, height } = getQualityResolution(quality);
 
@@ -198,10 +177,11 @@ export async function acquireCameraStream(options: {
       facingMode: { ideal: facingMode },
       width: { ideal: width },
       height: { ideal: height },
-      frameRate: { ideal: 30, min: 24 },
+      frameRate: { ideal: 30 },
       ...(validDeviceId ? { deviceId: { ideal: validDeviceId } } : {}),
     };
 
+    assertCurrent();
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
@@ -210,7 +190,9 @@ export async function acquireCameraStream(options: {
       });
     } catch (err) {
       // If saved deviceId became stale, retry once cleanly with facingMode only
-      if (validDeviceId) {
+      assertCurrent();
+      if (validDeviceId && err instanceof Error &&
+          ['NotFoundError', 'OverconstrainedError'].includes(err.name)) {
         removeStorage(`${STORAGE_DEVICE_PREFIX}${facingMode}`);
         stream = await navigator.mediaDevices.getUserMedia({
           audio: false,
@@ -218,12 +200,20 @@ export async function acquireCameraStream(options: {
             facingMode: { ideal: facingMode },
             width: { ideal: width },
             height: { ideal: height },
-            frameRate: { ideal: 30, min: 24 },
+            frameRate: { ideal: 30 },
           },
         });
       } else {
         throw err;
       }
+    }
+
+    try {
+      assertCurrent();
+      if (!isStreamLive(stream)) throw new DOMException('No active camera track', 'NotReadableError');
+    } catch (error) {
+      stopStream(stream);
+      throw error;
     }
 
     // Persist granted permission + chosen deviceId so future launches never ask unnecessarily
@@ -238,7 +228,7 @@ export async function acquireCameraStream(options: {
     if (track) {
       track.addEventListener('ended', () => {
         if (cachedSession?.stream === stream) {
-          cachedSession = null;
+          releaseCameraSession();
         }
       });
     }
@@ -247,44 +237,24 @@ export async function acquireCameraStream(options: {
     return stream;
   };
 
-  inFlightKey = requestKey;
-  inFlightPromise = runRequest().finally(() => {
-    if (inFlightKey === requestKey) {
-      inFlightPromise = null;
-      inFlightKey = '';
-    }
+  const promise = runRequest().finally(() => {
+    if (generation === requestGeneration) inFlight = null;
   });
-
-  return inFlightPromise;
+  inFlight = { key, promise, signal };
+  return promise;
 }
 
-/**
- * Suspends the live stream smoothly when switching tabs inside POZ without releasing permission.
- * Automatically releases hardware tracks after 90s of staying outside the Camera view.
- */
-export function pauseCameraSession(): void {
-  if (!cachedSession) return;
-  cachedSession.stream.getVideoTracks().forEach((track) => {
-    track.enabled = false;
-  });
-  clearIdleTimer();
-  idleReleaseTimer = window.setTimeout(() => {
-    releaseCameraSession();
-  }, IDLE_RELEASE_MS);
-}
-
-/**
- * Stops all active camera tracks and clears the cached warm session.
- */
+/** Stop active hardware and invalidate unfinished requests, even when no stream exists yet. */
 export function releaseCameraSession(): void {
-  clearIdleTimer();
-  if (!cachedSession) return;
-  cachedSession.stream.getTracks().forEach((track) => {
-    try {
-      track.stop();
-    } catch {
-      // Ignore track stop errors
-    }
-  });
+  generation += 1;
+  inFlight = null;
+  const current = cachedSession;
   cachedSession = null;
+  if (current) stopStream(current.stream);
+}
+
+/** Close a temporary Settings preview without releasing another screen's stream. */
+export function releaseCameraStream(stream: MediaStream): void {
+  if (cachedSession?.stream === stream) releaseCameraSession();
+  else stopStream(stream);
 }

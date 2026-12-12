@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import React, { useEffect, useRef, useState } from 'react';
 import { Bell, BellRing, Camera, ChevronRight, Clock, Send, Trash2, X } from 'lucide-react';
 import { AppSettings, AspectRatio, CameraQuality } from '../types';
 import { LANGUAGE_OPTIONS, TranslationSchema } from '../i18n/translations';
@@ -6,7 +7,7 @@ import { SYSTEM_COPY } from '../i18n/systemTranslations';
 import { PozLogo } from '../components/PozLogo';
 import { PWAInstallCard } from '../components/PWAInstallCard';
 import { usePWAInstall } from '../hooks/usePWAInstall';
-import { restoreStorePurchases } from '../services/platformService';
+import { requestDevicePhotoPermission, restoreStorePurchases, supportsDevicePhotoLibrary } from '../services/platformService';
 import { PREMIUM_PAYWALL_ENABLED } from '../services/premiumService';
 import {
   getNotificationPermission,
@@ -19,7 +20,7 @@ import {
 import {
   acquireCameraStream,
   CameraPermissionState,
-  pauseCameraSession,
+  releaseCameraStream,
   queryCameraPermission,
 } from '../camera/cameraSession';
 
@@ -51,10 +52,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = React.memo(
     );
     const [camPermission, setCamPermission] = useState<CameraPermissionState>('unknown');
     const [requestingCam, setRequestingCam] = useState(false);
+    const [requestingPhotos, setRequestingPhotos] = useState(false);
+    const cameraRequest = useRef<AbortController | null>(null);
+    useEffect(() => () => cameraRequest.current?.abort(), []);
 
     const sys = SYSTEM_COPY[settings.language] ?? SYSTEM_COPY.en;
     const { isInstallable, isInstalled, isIOS } = usePWAInstall();
-    const showInstallSection = !isInstalled && (isInstallable || isIOS);
+    const isNative = Capacitor.isNativePlatform();
+    const showNotifications = !isNative || Capacitor.isPluginAvailable('LocalNotifications');
+    const showInstallSection = !isNative && !isInstalled && (isInstallable || isIOS);
 
     useEffect(() => {
       let mounted = true;
@@ -72,6 +78,24 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = React.memo(
       window.setTimeout(() => setNotice(null), 3600);
     };
 
+    const toggleAutoSaveToPhotos = async () => {
+      if (settings.autoSaveToPhotos) {
+        onUpdateSettings({ autoSaveToPhotos: false });
+        return;
+      }
+      if (requestingPhotos) return;
+      setRequestingPhotos(true);
+      try {
+        const granted = await requestDevicePhotoPermission();
+        if (granted) onUpdateSettings({ autoSaveToPhotos: true });
+        else showToast(t.common.photoPermission);
+      } catch {
+        showToast(t.common.photoExportFailed);
+      } finally {
+        setRequestingPhotos(false);
+      }
+    };
+
     const handleToggleNotifications = async () => {
       if (!settings.notificationsEnabled) {
         const perm = await requestNotificationPermission();
@@ -83,11 +107,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = React.memo(
         const next: AppSettings = { ...settings, notificationsEnabled: true };
         onUpdateSettings({ notificationsEnabled: true });
         await syncBackgroundNotifications(next);
-        showToast(sys.notifications.instantSentNotice);
-        void sendInstantTestNotification(
+        const sent = await sendInstantTestNotification(
           sys.notifications.testInstantTitle,
           sys.notifications.testInstantBody
         );
+        showToast(sent ? sys.notifications.instantSentNotice : sys.notifications.deniedNotice);
       } else {
         const next: AppSettings = { ...settings, notificationsEnabled: false };
         onUpdateSettings({ notificationsEnabled: false });
@@ -119,21 +143,28 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = React.memo(
     };
 
     const handleApproveCameraOnce = async () => {
-      if (requestingCam) return;
+      if (cameraRequest.current) return;
+      const request = new AbortController();
+      cameraRequest.current = request;
       setRequestingCam(true);
       try {
-        await acquireCameraStream({
+        const stream = await acquireCameraStream({
           facingMode: 'environment',
           quality: settings.cameraQuality,
+          signal: request.signal,
         });
-        pauseCameraSession();
+        releaseCameraStream(stream);
+        if (request.signal.aborted) return;
         setCamPermission('granted');
         showToast(sys.cameraPerm.grantedToast);
-      } catch {
-        setCamPermission('denied');
-        showToast(sys.cameraPerm.deniedDesc);
+      } catch (error) {
+        if (!request.signal.aborted && !(error instanceof Error && error.name === 'AbortError')) {
+          setCamPermission('denied');
+          showToast(sys.cameraPerm.deniedDesc);
+        }
       } finally {
-        setRequestingCam(false);
+        cameraRequest.current = null;
+        if (!request.signal.aborted) setRequestingCam(false);
       }
     };
 
@@ -220,8 +251,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = React.memo(
             </div>
           </section>
 
-          {/* BACKGROUND / CLOSED-APP NOTIFICATIONS */}
-          <section className="space-y-2">
+          {/* Native builds without a notifications bridge must not offer non-working reminder controls. */}
+          {showNotifications && <section className="space-y-2">
             <div className="flex items-center justify-between px-1">
               <h2 className="text-xs font-mono tracking-wider uppercase text-[#858991]">
                 {sys.notifications.sectionTitle}
@@ -354,7 +385,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = React.memo(
                 </p>
               </div>
             </div>
-          </section>
+          </section>}
 
           {/* PWA HOME-SCREEN INSTALL (Hidden automatically when already installed) */}
           {showInstallSection && (
@@ -529,6 +560,23 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = React.memo(
                   </div>
                 );
               })}
+              {supportsDevicePhotoLibrary() && (
+                <div className="px-4 py-3.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm text-[#E1E3E7]">{t.settings.autoSaveToPhotos}</p>
+                    <p id="auto-save-photos-help" className="mt-1 text-xs text-[#858991]">{t.settings.autoSaveToPhotosDesc}</p>
+                  </div>
+                  <button type="button" role="switch"
+                    aria-label={t.settings.autoSaveToPhotos}
+                    aria-describedby="auto-save-photos-help"
+                    aria-checked={settings.autoSaveToPhotos}
+                    disabled={requestingPhotos}
+                    onClick={() => void toggleAutoSaveToPhotos()}
+                    className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 disabled:opacity-50 ${settings.autoSaveToPhotos ? 'bg-[#E1E3E7]' : 'bg-[#292B30]'}`}>
+                    <span className={`block w-5 h-5 rounded-full transition-transform ${settings.autoSaveToPhotos ? 'translate-x-5 bg-[#080809]' : 'translate-x-0 bg-[#858991]'}`} />
+                  </button>
+                </div>
+              )}
             </div>
           </section>
 

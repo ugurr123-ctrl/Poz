@@ -34,6 +34,12 @@ export interface TranslationSchema {
     delete: string;
     save: string;
     saved: string;
+    savedToPhotos: string;
+    photoPermission: string;
+    photoExportFailed: string;
+    downloadStarted: string;
+    localPhotoSaveFailed: string;
+    localStorageLoadFailed: string;
     reset: string;
     done: string;
     edit: string;
@@ -301,6 +307,10 @@ export interface TranslationSchema {
     haptics: string;
     autoThreshold: string;
     saveOriginal: string;
+    autoSaveToPhotos: string;
+    autoSaveToPhotosDesc: string;
+    autoSavePermissionLost: string;
+    autoSaveFailed: string;
     dateStamp: string;
     showAlbumInfo: string;
     premium: string;
@@ -335,6 +345,12 @@ export const translations: Record<Language, TranslationSchema> = {
       delete: 'Sil',
       save: 'Kaydet',
       saved: 'Kaydedildi',
+      savedToPhotos: 'Fotoğraflar’a kaydedildi.',
+      photoPermission: 'Kaydetmek için Ayarlar’dan Pozora’yın Fotoğraflar’a ekleme iznini aç.',
+      photoExportFailed: 'Fotoğraf dışa aktarılamadı. Tekrar dene.',
+      downloadStarted: 'İndirme başlatıldı.',
+      localPhotoSaveFailed: 'Fotoğraf uygulama albümüne kaydedilemedi. Tekrar dene.',
+      localStorageLoadFailed: 'Uygulamadaki kayıtlar açılamadı. Tekrar dene.',
       reset: 'Sıfırla',
       done: 'Tamam',
       edit: 'Düzenle',
@@ -551,7 +567,7 @@ export const translations: Record<Language, TranslationSchema> = {
       sideBySide: 'Yan Yana',
       slider: 'Kaydırmalı',
       ghost: 'Hayalet',
-      includeBrandMark: 'POZ imzasını ekle',
+      includeBrandMark: 'Pozora imzasını ekle',
       exportTemplate: 'Şablonu İndir',
       shareComparison: 'Karşılaştırmayı Paylaş',
       noReference: 'Bu fotoğraf referans olmadan çekildi.',
@@ -577,10 +593,10 @@ export const translations: Record<Language, TranslationSchema> = {
       poseScoreLabel: 'Poz Uyumu',
     },
     premium: {
-      title: 'POZ Premium',
+      title: 'Pozora Premium',
       subtitle: 'Hassas poz analizi, akıllı rehber modları ve gelişmiş analog film stüdyosu.',
       freeTier: 'Standart',
-      premiumTier: 'POZ Premium',
+      premiumTier: 'Pozora Premium',
       pricingNotice: 'Fiyatlandırma App Store ve Google Play yayınıyla birlikte belirlenecektir.',
       storeNotice:
         'Gerçek mağaza bağlantısı şu an aktif değil. iOS ve Android derlemelerinde App Store / Google Play uygulama içi satın alma altyapısı otomatik olarak devreye girer.',
@@ -593,9 +609,9 @@ export const translations: Record<Language, TranslationSchema> = {
       priceTba: 'Fiyat yayında belirlenecek',
       statusStandard: 'Standart Sürüm',
       statusPreviewActive: 'Ön İzleme Erişimi Açık',
-      unlockPrompt: 'Bu özellik POZ Premium kapsamındadır.',
+      unlockPrompt: 'Bu özellik Pozora Premium kapsamındadır.',
       exclusiveCollectionsTitle: 'Özel Poz Koleksiyonları',
-      exclusiveCollectionsSubtitle: 'POZ Premium için küratörlü editoryal seriler.',
+      exclusiveCollectionsSubtitle: 'Pozora Premium için küratörlü editoryal seriler.',
       previewToggleTitle: 'Ön İzleme Test Erişimi',
       previewToggleDesc:
         'Mağaza bağlantısı olmayan bu test ortamında Premium özellikleri incelemek için kilidi geçici olarak aç. Gerçek satın alma yapılmaz.',
@@ -604,12 +620,12 @@ export const translations: Record<Language, TranslationSchema> = {
       previewClearCta: 'Orijinal',
       shieldTitle: 'Ekran görüntüsü ve kaydetme korumalı',
       shieldBody:
-        'Bu efekt POZ Premium kapsamındadır. Fotoğrafı temiz kaydetmek, paylaşmak veya indirmek için POZ Premium’a geç.',
+        'Bu efekt Pozora Premium kapsamındadır. Fotoğrafı temiz kaydetmek, paylaşmak veya indirmek için Pozora Premium’a geç.',
       cameraBlockTitle: 'Premium efekt kaydedilemez',
       cameraBlockBody:
-        'Bu efekti fotoğraf üzerinde ön izleyebilirsin; ancak kaydetmek veya indirmek için POZ Premium gerekir. Dilersen aynı mm lens ayarıyla efektsiz çekebilirsin.',
+        'Bu efekti fotoğraf üzerinde ön izleyebilirsin; ancak kaydetmek veya indirmek için Pozora Premium gerekir. Dilersen aynı mm lens ayarıyla efektsiz çekebilirsin.',
       shootWithoutEffect: 'Efektsiz Çek',
-      upgradeToSave: 'POZ Premium’u Aç',
+      upgradeToSave: 'Pozora Premium’u Aç',
       featureLabels: {
         silhouette_mode: 'Silhouette Mode',
         outline_mode: 'Outline Mode',
@@ -664,9 +680,13 @@ export const translations: Record<Language, TranslationSchema> = {
       haptics: 'Titreşim Geri Bildirimi',
       autoThreshold: 'Otomatik Çekim Eşiği',
       saveOriginal: 'Orijinal Fotoğrafı Koru',
+      autoSaveToPhotos: 'Çekince Fotoğraflar’a kaydet',
+      autoSaveToPhotosDesc: 'Yeni çekimler, Poz albümünün yanı sıra iPhone galerisine de eklenir.',
+      autoSavePermissionLost: 'Galeri izni kapalı. Fotoğraf Poz albümünde duruyor.',
+      autoSaveFailed: 'Galeriye eklenemedi. Fotoğraf Poz albümünde duruyor.',
       dateStamp: 'Varsayılan Tarih Damgası',
       showAlbumInfo: 'Albümde Teknik Bilgi Göster',
-      premium: 'POZ Premium',
+      premium: 'Pozora Premium',
       restorePurchases: 'Satın Alımları Geri Yükle',
       privacyPolicy: 'Gizlilik Politikası',
       termsOfUse: 'Kullanım Koşulları',
@@ -679,13 +699,13 @@ export const translations: Record<Language, TranslationSchema> = {
       clearDataDone: 'Tüm yerel veriler temizlendi.',
       replayOnboarding: 'Tanıtımı Tekrar İzle',
       privacyContent:
-        'POZ, gizliliği temel ilke olarak benimser. Çektiğin fotoğraflar, yüklediğin referans görseller ve canlı kamera akışından elde edilen poz analizleri hiçbir sunucuya gönderilmez; tamamı cihazın üzerinde işlenir ve tarayıcı içi IndexedDB deposunda saklanır. Kamera erişimi yalnızca Kamera ekranı aktifken başlatılır ve ekrandan ayrıldığında derhal sonlandırılır. Kullanıcı hesabı zorunlu değildir ve üçüncü taraf reklam takibi bulunmaz.',
+        'Pozora, gizliliği temel ilke olarak benimser. Çektiğin fotoğraflar, yüklediğin referans görseller ve canlı kamera akışından elde edilen poz analizleri hiçbir sunucuya gönderilmez; tamamı cihazın üzerinde işlenir ve tarayıcı içi IndexedDB deposunda saklanır. Kamera erişimi yalnızca Kamera ekranı aktifken başlatılır ve ekrandan ayrıldığında derhal sonlandırılır. Kullanıcı hesabı zorunlu değildir ve üçüncü taraf reklam takibi bulunmaz.',
       termsContent:
-        'POZ kişisel yaratıcılık ve fotoğraf kompozisyonu için geliştirilmiştir. Uygulamaya yüklediğin referans görsellerin kullanım sorumluluğu kullanıcıya aittir. Çekilen fotoğraflar cihazında saklanır; cihaz verilerini silmen durumunda yedeklenmemiş fotoğraflar kurtarılamaz. Mobil mağaza sürümlerinde abonelik işlemleri ilgili platformun (App Store / Google Play) koşullarına tabidir.',
+        'Pozora kişisel yaratıcılık ve fotoğraf kompozisyonu için geliştirilmiştir. Uygulamaya yüklediğin referans görsellerin kullanım sorumluluğu kullanıcıya aittir. Çekilen fotoğraflar cihazında saklanır; cihaz verilerini silmen durumunda yedeklenmemiş fotoğraflar kurtarılamaz. Mobil mağaza sürümlerinde abonelik işlemleri ilgili platformun (App Store / Google Play) koşullarına tabidir.',
       supportContent:
         'Kamera erişimi, cihaz uyumluluğu veya geri bildirimlerin için: support@pozcamera.app — Tüm görüntü işleme cihaz üzerinde çalıştığından, kamera izni sorunlarında tarayıcı veya sistem gizlilik ayarlarından kamera yetkisini kontrol etmen önerilir.',
       aboutDesc:
-        'POZ — Hayalindeki kareyi yakala. Analog film hissini, profesyonel kamera ergonomi ve cihaz içi poz rehberiyle birleştiren monokrom mobil kamera.',
+        'Pozora — Hayalindeki kareyi yakala. Analog film hissini, profesyonel kamera ergonomi ve cihaz içi poz rehberiyle birleştiren monokrom mobil kamera.',
     },
   },
   en: {
@@ -701,6 +721,12 @@ export const translations: Record<Language, TranslationSchema> = {
       delete: 'Delete',
       save: 'Save',
       saved: 'Saved',
+      savedToPhotos: 'Saved to Photos.',
+      photoPermission: 'To save the photo, allow Pozora to add photos in Settings.',
+      photoExportFailed: 'Could not export the photo. Try again.',
+      downloadStarted: 'Download started.',
+      localPhotoSaveFailed: 'Could not save the photo in the app. Try again.',
+      localStorageLoadFailed: 'Could not open the data stored in the app. Try again.',
       reset: 'Reset',
       done: 'Done',
       edit: 'Edit',
@@ -917,7 +943,7 @@ export const translations: Record<Language, TranslationSchema> = {
       sideBySide: 'Side by Side',
       slider: 'Swipe Slider',
       ghost: 'Ghost Overlay',
-      includeBrandMark: 'Add POZ signature',
+      includeBrandMark: 'Add Pozora signature',
       exportTemplate: 'Export Template',
       shareComparison: 'Share Comparison',
       noReference: 'This photo was captured without a reference image.',
@@ -943,10 +969,10 @@ export const translations: Record<Language, TranslationSchema> = {
       poseScoreLabel: 'Pose Match',
     },
     premium: {
-      title: 'POZ Premium',
+      title: 'Pozora Premium',
       subtitle: 'Precision pose analysis, intelligent guide modes, and advanced analog film studio.',
       freeTier: 'Standard',
-      premiumTier: 'POZ Premium',
+      premiumTier: 'Pozora Premium',
       pricingNotice: 'Pricing will be finalized upon App Store and Google Play launch.',
       storeNotice:
         'Live store billing is not connected in this web build. Native iOS and Android builds integrate StoreKit and Google Play Billing automatically.',
@@ -959,9 +985,9 @@ export const translations: Record<Language, TranslationSchema> = {
       priceTba: 'Pricing TBA at launch',
       statusStandard: 'Standard Plan',
       statusPreviewActive: 'Preview Access Active',
-      unlockPrompt: 'This feature is part of POZ Premium.',
+      unlockPrompt: 'This feature is part of Pozora Premium.',
       exclusiveCollectionsTitle: 'Exclusive Pose Collections',
-      exclusiveCollectionsSubtitle: 'Curated editorial series for POZ Premium.',
+      exclusiveCollectionsSubtitle: 'Curated editorial series for Pozora Premium.',
       previewToggleTitle: 'Preview Test Access',
       previewToggleDesc:
         'Temporarily unlock Premium features in this web build for evaluation. No purchase or charge is simulated.',
@@ -970,12 +996,12 @@ export const translations: Record<Language, TranslationSchema> = {
       previewClearCta: 'Original',
       shieldTitle: 'Screenshot & Save Protected',
       shieldBody:
-        'This effect is part of POZ Premium. Unlock POZ Premium to save, share, or download clean photographs.',
+        'This effect is part of Pozora Premium. Unlock Pozora Premium to save, share, or download clean photographs.',
       cameraBlockTitle: 'Premium effect cannot be saved',
       cameraBlockBody:
-        'You can preview this effect live, but saving or downloading requires POZ Premium. You can still shoot cleanly with the same lens (mm).',
+        'You can preview this effect live, but saving or downloading requires Pozora Premium. You can still shoot cleanly with the same lens (mm).',
       shootWithoutEffect: 'Shoot Without Effect',
-      upgradeToSave: 'Unlock POZ Premium',
+      upgradeToSave: 'Unlock Pozora Premium',
       featureLabels: {
         silhouette_mode: 'Silhouette Mode',
         outline_mode: 'Outline Mode',
@@ -1030,14 +1056,18 @@ export const translations: Record<Language, TranslationSchema> = {
       haptics: 'Haptic Feedback',
       autoThreshold: 'Auto-Capture Threshold',
       saveOriginal: 'Preserve Original Photo',
+      autoSaveToPhotos: 'Save shots to Photos',
+      autoSaveToPhotosDesc: 'New shots are added to your iPhone library as well as your Pozora album.',
+      autoSavePermissionLost: 'Photos access is off. Your shot is still in the Pozora album.',
+      autoSaveFailed: 'Could not add the shot to Photos. It is still in the Pozora album.',
       dateStamp: 'Default Date Stamp',
       showAlbumInfo: 'Show Album Technical Info',
-      premium: 'POZ Premium',
+      premium: 'Pozora Premium',
       restorePurchases: 'Restore Purchases',
       privacyPolicy: 'Privacy Policy',
       termsOfUse: 'Terms of Use',
       support: 'Support',
-      about: 'About POZ',
+      about: 'About Pozora',
       clearData: 'Clear Local Data',
       clearDataTitle: 'Clear all local data',
       clearDataDesc:
@@ -1045,13 +1075,13 @@ export const translations: Record<Language, TranslationSchema> = {
       clearDataDone: 'All local data has been cleared.',
       replayOnboarding: 'Replay Intro Guide',
       privacyContent:
-        'POZ is engineered for on-device privacy. Your captured photos, imported references, and live pose landmarks are never uploaded to external servers—everything runs locally and stays inside your device storage (IndexedDB). Camera hardware starts strictly when the Camera view is active and stops immediately when you leave. No account is required, and no ad-tracking SDKs are included.',
+        'Pozora is engineered for on-device privacy. Your captured photos, imported references, and live pose landmarks are never uploaded to external servers—everything runs locally and stays inside your device storage (IndexedDB). Camera hardware starts strictly when the Camera view is active and stops immediately when you leave. No account is required, and no ad-tracking SDKs are included.',
       termsContent:
-        'POZ is built for personal creative photography and composition guidance. You remain responsible for the rights to any reference images you import from your personal gallery. Photos are stored locally on your device; clearing browser or app data permanently deletes unsaved items. Native store subscriptions follow Apple App Store and Google Play terms.',
+        'Pozora is built for personal creative photography and composition guidance. You remain responsible for the rights to any reference images you import from your personal gallery. Photos are stored locally on your device; clearing browser or app data permanently deletes unsaved items. Native store subscriptions follow Apple App Store and Google Play terms.',
       supportContent:
         'For camera compatibility, feedback, or support: support@pozcamera.app — Because all processing occurs on-device, check your browser or OS camera privacy settings if the viewfinder does not start.',
       aboutDesc:
-        'POZ — Capture your vision. A monochrome mobile camera uniting analog film character, Leica-inspired restraint, and on-device pose alignment.',
+        'Pozora — Capture your vision. A monochrome mobile camera uniting analog film character, Leica-inspired restraint, and on-device pose alignment.',
     },
   },
   ...EXTRA_TRANSLATIONS,

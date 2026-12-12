@@ -3,7 +3,6 @@ import { CameraCapabilitiesInfo, CameraQuality } from '../types';
 import {
   acquireCameraStream,
   CameraPermissionState,
-  pauseCameraSession,
   queryCameraPermission,
   releaseCameraSession,
 } from './cameraSession';
@@ -19,6 +18,7 @@ interface UseCameraOptions {
 export function useCamera({ active, facingMode, quality }: UseCameraOptions) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const attachedVideoRef = useRef<HTMLVideoElement | null>(null);
   const runIdRef = useRef(0);
 
   const [status, setStatus] = useState<CameraStatus>('idle');
@@ -35,13 +35,17 @@ export function useCamera({ active, facingMode, quality }: UseCameraOptions) {
   const [exposureValue, setExposureValue] = useState(0);
 
   const detachVideo = useCallback(() => {
-    if (videoRef.current) {
-      videoRef.current.pause();
+    const video = attachedVideoRef.current;
+    attachedVideoRef.current = null;
+    if (video) {
+      video.pause();
+      video.srcObject = null;
     }
     setTorchOn(false);
   }, []);
 
   const stopCamera = useCallback(() => {
+    runIdRef.current += 1;
     detachVideo();
     streamRef.current = null;
     releaseCameraSession();
@@ -49,7 +53,9 @@ export function useCamera({ active, facingMode, quality }: UseCameraOptions) {
 
   const startCamera = useCallback(
     async (forcePrompt = false) => {
+      if (!active || document.visibilityState === 'hidden') return;
       const currentRun = ++runIdRef.current;
+      const isCurrent = () => currentRun === runIdRef.current && document.visibilityState !== 'hidden';
 
       if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
         setStatus('unavailable');
@@ -57,9 +63,12 @@ export function useCamera({ active, facingMode, quality }: UseCameraOptions) {
         return;
       }
 
+      if (!streamRef.current) setStatus('initializing');
+      setErrorMessage('');
+
       // Check existing permission state first without prompting
       const perm = await queryCameraPermission();
-      if (currentRun !== runIdRef.current) return;
+      if (!isCurrent()) return;
       setPermissionState(perm);
 
       // Avoid repeatedly hammering getUserMedia when user explicitly denied permission
@@ -68,22 +77,25 @@ export function useCamera({ active, facingMode, quality }: UseCameraOptions) {
         return;
       }
 
-      // Only show "initializing" state if we don't already have an attached ready stream
-      if (!streamRef.current) {
-        setStatus('initializing');
-      }
-      setErrorMessage('');
-
       try {
         const stream = await acquireCameraStream({ facingMode, quality });
-        if (currentRun !== runIdRef.current) return;
+        if (!isCurrent()) return;
 
         streamRef.current = stream;
         setPermissionState('granted');
 
         const track = stream.getVideoTracks()[0];
-        if (track && typeof track.getCapabilities === 'function') {
-          const caps = track.getCapabilities() as MediaTrackCapabilities & {
+        const onEnded = () => {
+          if (!isCurrent()) return;
+          stopCamera();
+          setStatus('unavailable');
+        };
+        track?.addEventListener('ended', onEnded, { once: true });
+
+        let reportedCaps: MediaTrackCapabilities | undefined;
+        try { reportedCaps = track?.getCapabilities?.(); } catch { /* Safari can reject optional controls */ }
+        if (reportedCaps) {
+          const caps = reportedCaps as MediaTrackCapabilities & {
             torch?: boolean;
             zoom?: { min: number; max: number; step: number };
             exposureCompensation?: { min: number; max: number; step: number };
@@ -115,47 +127,80 @@ export function useCamera({ active, facingMode, quality }: UseCameraOptions) {
         }
 
         const video = videoRef.current;
-        if (video) {
-          if (video.srcObject !== stream) {
-            video.srcObject = stream;
-          }
-          await video.play().catch(() => {
-            // Autoplay promise may abort if stream swapped mid-flight
-          });
-        }
-        if (currentRun !== runIdRef.current) return;
+        if (!video) throw new DOMException('Camera preview missing', 'NotReadableError');
+        attachedVideoRef.current = video;
+        if (video.srcObject !== stream) video.srcObject = stream;
+        await video.play();
+        if (!isCurrent()) return;
+        if (track?.readyState !== 'live') throw new DOMException('Camera stopped', 'NotReadableError');
         setStatus('ready');
       } catch (err) {
-        if (currentRun !== runIdRef.current) return;
-        streamRef.current = null;
+        if (!isCurrent()) return;
+        stopCamera();
         const name = err instanceof Error ? err.name : '';
-        if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-          setStatus('unavailable');
-        } else {
+        if (name === 'AbortError') {
+          setStatus('idle');
+          return;
+        }
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
           setStatus('denied');
           setPermissionState('denied');
+        } else {
+          setStatus('unavailable');
         }
         setErrorMessage(err instanceof Error ? err.message : 'Camera error');
       }
     },
-    [facingMode, quality]
+    [active, facingMode, quality, stopCamera]
   );
 
   useEffect(() => {
-    if (active) {
-      void startCamera(false);
-    } else {
-      // Keep stream warm in standby so switching tabs never re-prompts for permission
-      detachVideo();
-      pauseCameraSession();
+    if (!active) {
       setStatus('idle');
+      return;
     }
-    return () => {
-      runIdRef.current += 1;
-      detachVideo();
-      pauseCameraSession();
+
+    let pending: Promise<void> | null = null;
+    let disposed = false;
+    const suspend = () => {
+      pending = null;
+      stopCamera();
+      setStatus('idle');
     };
-  }, [active, startCamera, detachVideo]);
+    let pageHidden = false;
+    const resume = () => {
+      if (disposed || pageHidden || document.visibilityState === 'hidden' || streamRef.current || pending) return;
+      const request = startCamera(false);
+      pending = request;
+      void request.finally(() => {
+        if (pending === request) pending = null;
+      });
+    };
+    const onVisibility = () => document.visibilityState === 'hidden' ? suspend() : resume();
+    const onPageHide = () => {
+      pageHidden = true;
+      suspend();
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      pageHidden = false;
+      if (event.persisted) {
+        // Global session listeners may be registered after this listener.
+        queueMicrotask(resume);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
+    resume();
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
+      disposed = true;
+      stopCamera();
+    };
+  }, [active, startCamera, stopCamera]);
 
   const retry = useCallback(() => {
     return startCamera(true);
@@ -170,6 +215,7 @@ export function useCamera({ active, facingMode, quality }: UseCameraOptions) {
       await track.applyConstraints({
         advanced: [{ torch: next } as MediaTrackConstraintSet],
       });
+      if (streamRef.current?.getVideoTracks()[0] !== track) return false;
       setTorchOn(next);
       return true;
     } catch {

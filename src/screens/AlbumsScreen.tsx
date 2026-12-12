@@ -14,7 +14,7 @@ import {
 import { CapturedPhoto, Language, ReferenceCollection } from '../types';
 import { getLocaleTag, TranslationSchema } from '../i18n/translations';
 import { getFilterById } from '../filters/analogFilters';
-import { downloadDataUrl, shareImageDataUrl } from '../services/platformService';
+import { usePhotoExport } from '../services/usePhotoExport';
 import { isFilterPremium, PremiumFeatureKey } from '../services/premiumService';
 import { ProtectedMediaGuard } from '../components/ProtectedMediaGuard';
 
@@ -54,6 +54,7 @@ export const AlbumsScreen: React.FC<AlbumsScreenProps> = React.memo(({
   onOpenCamera,
 }) => {
   const [section, setSection] = useState<AlbumSection>('all');
+  const { exporting, exportMessage, runExport, clearExportMessage } = usePhotoExport(t);
   const [viewerPhoto, setViewerPhoto] = useState<CapturedPhoto | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
@@ -161,7 +162,7 @@ export const AlbumsScreen: React.FC<AlbumsScreenProps> = React.memo(({
               return (
                 <article
                   key={photo.id}
-                  onClick={() => setViewerPhoto(photo)}
+                  onClick={() => { clearExportMessage(); setViewerPhoto(photo); }}
                   className="poz-card-perf group relative bg-[#101012] border poz-hairline overflow-hidden cursor-pointer"
                 >
                   <div className="aspect-[3/4] overflow-hidden bg-[#080809]">
@@ -226,7 +227,7 @@ export const AlbumsScreen: React.FC<AlbumsScreenProps> = React.memo(({
             </div>
             <button
               type="button"
-              onClick={() => setViewerPhoto(null)}
+              onClick={() => { clearExportMessage(); setViewerPhoto(null); }}
               aria-label={t.common.close}
               className="w-10 h-10 flex items-center justify-center text-[#C9CDD3] hover:text-white shrink-0"
             >
@@ -261,11 +262,13 @@ export const AlbumsScreen: React.FC<AlbumsScreenProps> = React.memo(({
           {/* Action Bar */}
           <div className="border-t poz-hairline bg-[#101012] pb-safe">
             <div className="p-3.5 max-w-2xl mx-auto w-full space-y-2.5">
+              {exportMessage && <p role="status" className="text-xs text-[#E1E3E7]">{exportMessage}</p>}
               <div className="grid grid-cols-5 gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
                     onEditPhoto(viewerPhoto);
+                    clearExportMessage();
                     setViewerPhoto(null);
                   }}
                   className="h-12 px-0.5 bg-[#080809] border poz-hairline flex flex-col items-center justify-center gap-1 text-[#E1E3E7] min-w-0"
@@ -278,13 +281,14 @@ export const AlbumsScreen: React.FC<AlbumsScreenProps> = React.memo(({
 
                 <button
                   type="button"
-                  disabled={!viewerPhoto.referenceDataUrl}
+                  disabled={!viewerPhoto.referenceDataUrl || exporting}
                   onClick={() => {
                     if (isViewerLocked) {
                       onRequirePremium('advanced_filters');
                       return;
                     }
                     onComparePhoto(viewerPhoto);
+                    clearExportMessage();
                     setViewerPhoto(null);
                   }}
                   className="h-12 px-0.5 bg-[#080809] border poz-hairline flex flex-col items-center justify-center gap-1 text-[#E1E3E7] disabled:text-[#414349] min-w-0"
@@ -313,16 +317,13 @@ export const AlbumsScreen: React.FC<AlbumsScreenProps> = React.memo(({
 
                 <button
                   type="button"
+                  disabled={exporting}
                   onClick={() => {
                     if (isViewerLocked) {
                       onRequirePremium('advanced_filters');
                       return;
                     }
-                    void shareImageDataUrl(
-                      viewerPhoto.editedDataUrl,
-                      `POZ_${viewerPhoto.id}.jpg`,
-                      'POZ'
-                    );
+                    void runExport('share', () => viewerPhoto.editedDataUrl, `Pozora_${viewerPhoto.id}.jpg`);
                   }}
                   className="h-12 px-0.5 bg-[#080809] border poz-hairline flex flex-col items-center justify-center gap-1 text-[#E1E3E7] min-w-0"
                 >
@@ -353,6 +354,7 @@ export const AlbumsScreen: React.FC<AlbumsScreenProps> = React.memo(({
                   type="button"
                   onClick={() => {
                     onUseAsReference(viewerPhoto);
+                    clearExportMessage();
                     setViewerPhoto(null);
                   }}
                   className="h-10 px-2 border poz-hairline bg-[#080809] text-xs text-[#E1E3E7] flex items-center justify-center gap-1.5 min-w-0"
@@ -362,12 +364,13 @@ export const AlbumsScreen: React.FC<AlbumsScreenProps> = React.memo(({
                 </button>
                 <button
                   type="button"
+                  disabled={exporting}
                   onClick={() => {
                     if (isViewerLocked) {
                       onRequirePremium('advanced_filters');
                       return;
                     }
-                    downloadDataUrl(viewerPhoto.editedDataUrl, `POZ_${viewerPhoto.id}.jpg`);
+                    void runExport('download', () => viewerPhoto.editedDataUrl, `Pozora_${viewerPhoto.id}.jpg`);
                   }}
                   className={`h-10 px-2 text-xs font-semibold flex items-center justify-center gap-1.5 min-w-0 ${
                     isViewerLocked
@@ -381,7 +384,7 @@ export const AlbumsScreen: React.FC<AlbumsScreenProps> = React.memo(({
                     <Download className="w-3.5 h-3.5 shrink-0" />
                   )}
                   <span className="truncate">
-                    {isViewerLocked ? 'POZ Premium' : t.albums.saveToDevice}
+                    {isViewerLocked ? 'Pozora Premium' : t.albums.saveToDevice}
                   </span>
                 </button>
               </div>
@@ -408,6 +411,7 @@ export const AlbumsScreen: React.FC<AlbumsScreenProps> = React.memo(({
                 onClick={async () => {
                   await onDeletePhoto(confirmDeleteId);
                   setConfirmDeleteId(null);
+                  clearExportMessage();
                   setViewerPhoto(null);
                 }}
                 className="h-10 px-5 bg-[#E1E3E7] text-[#080809] text-xs font-semibold"

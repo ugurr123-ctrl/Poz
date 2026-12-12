@@ -1,5 +1,5 @@
-# POZ iOS release preparation
-- Draft App Store title: **POZ: Camera & Pose Guide**. Name and proposed bundle identifier `com.ugurbilgin.poz` require availability checks before registering anything in Apple.
+# Pozora iOS release preparation
+- Draft App Store title: **Pozora: Pose Camera** (EN) / **Pozora: Poz Rehberi** (TR). Name and proposed bundle identifier `com.ugurbilgin.poz` require availability checks before registering anything in Apple.
 - Draft subtitle: **Photo overlays & film filters**.
 - Category: Photo & Video. Candidate first version: 1.0.0 (1). Current premium switch is off, and native billing does not exist. Do not advertise subscriptions or enable purchases in this build.
 - Core store copy: “Line up your shot with a see-through pose reference, then capture a photo without the guide overlaid. Explore pose ideas, import your own references, and edit your shots with film-style filters.”
@@ -8,3 +8,13 @@
 - AI pose modes: the WASM files now come from the same installed MediaPipe package. Model weights are still downloaded from Google; test first load on network and failure/fallback offline. Do not claim the AI modes always work offline before that is verified.
 - Privacy/support: verify a reachable support contact (repo points to support@pozcamera.app, ownership and delivery not verified). Prepare public privacy/support URLs after validating the behavior. Photos and references are intended to be processed/stored locally; validate with real-device network inspection and disclose third-party model requests appropriately. Confirm commercial use rights for bundled pose images before publishing.
 - Native validation: Codemagic unsigned simulator workflow is prepared. A macOS build, verified listing/identifier, signing setup and real iPhone TestFlight tests are still required. There is no automatic publishing in this workflow.
+
+## Preflight review: source only
+- Owner selected **Pozora**. Public store search is preliminary and is not a trademark/availability clearance. App identifier and local data keys are unchanged. See store/metadata.json.
+- Camera requests now stop on screen exit/background. Switching devices invalidates stale streams; returning to the foreground starts a new preview. Failed pose and silhouette model initializations can be retried, and live-model retries are rate-limited. Model downloads are not bundled.
+- Native save uses Photos add-only authorization, only after an export tap. The system permission explanations for Camera and Photos are provided in all six existing UI locales. Share uses the native share sheet; cancelling is not reported as success. Browser download and share remain available without the native bridge.
+- Local saves acknowledge the IndexedDB transaction only after commit. A storage-open failure now displays a retry screen without deleting local data.
+- The iOS package does not include a notifications bridge. Settings hides reminders and the web install prompt on native builds without their required support; don't advertise notifications in the iOS listing.
+- Local checks: `npm run lint` and `npm test`. Photo UI check (Python Playwright and Chromium): run Vite at `http://127.0.0.1:4177`, then `python tests/browser-photo-smoke.py`. Set `POZ_CHROMIUM` if using an explicit Chromium binary. The smoke uses a fake iOS bridge, not PhotoKit.
+- Before TestFlight or review: compile the updated native target on macOS; then verify permissions/denial, background/resume, front/rear paths and capture, Photos save, share/cancel, and iPad share popover. Confirm image rights and the public privacy/support URLs. Do not submit a build until the owner approves the next step.
+- iOS Settings → Capture & Storage → Save shots to Photos is off by default. Enabling requests add-only Photos permission once; later captures try one gallery write without prompting, after the app-album transaction commits. If access is revoked, the app keeps its local copy and disables auto-save. Editing and existing photos are not retroactively exported.

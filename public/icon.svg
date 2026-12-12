@@ -49,8 +49,8 @@
     text-anchor="middle"
     fill="url(#metal)"
     font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
-    font-size="64"
+    font-size="55"
     font-weight="700"
-    letter-spacing="22"
-  >POZ</text>
+    letter-spacing="8"
+  >POZORA</text>
 </svg>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Pozora verwendet die Kamera, um die Live-Posenhilfe anzuzeigen und auf Wunsch Fotos aufzunehmen.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Pozora fügt Aufnahmen zu Fotos hinzu, wenn du sie speicherst oder das automatische Speichern aktivierst.</string>
+</dict>
+</plist>

@@ -9,6 +9,8 @@ const POSE_MODEL =
 
 let imageLandmarkerPromise: Promise<PoseLandmarker> | null = null;
 let videoLandmarkerPromise: Promise<PoseLandmarker> | null = null;
+let videoRetryAfter = 0;
+const VIDEO_MODEL_RETRY_MS = 15_000;
 
 async function createLandmarker(runningMode: 'IMAGE' | 'VIDEO'): Promise<PoseLandmarker> {
   const vision = await FilesetResolver.forVisionTasks(WASM_ROOT);
@@ -41,14 +43,23 @@ async function createLandmarker(runningMode: 'IMAGE' | 'VIDEO'): Promise<PoseLan
 
 export async function getImagePoseLandmarker(): Promise<PoseLandmarker> {
   if (!imageLandmarkerPromise) {
-    imageLandmarkerPromise = createLandmarker('IMAGE');
+    imageLandmarkerPromise = createLandmarker('IMAGE').catch((error) => {
+      imageLandmarkerPromise = null;
+      throw error;
+    });
   }
   return imageLandmarkerPromise;
 }
 
 export async function getVideoPoseLandmarker(): Promise<PoseLandmarker> {
   if (!videoLandmarkerPromise) {
-    videoLandmarkerPromise = createLandmarker('VIDEO');
+    if (Date.now() < videoRetryAfter) throw new Error('Pose video model is temporarily unavailable');
+    videoLandmarkerPromise = createLandmarker('VIDEO').catch((error) => {
+      videoLandmarkerPromise = null;
+      // A live camera schedules inference several times per second; avoid a download storm.
+      videoRetryAfter = Date.now() + VIDEO_MODEL_RETRY_MS;
+      throw error;
+    });
   }
   return videoLandmarkerPromise;
 }
@@ -102,7 +113,9 @@ export async function detectLiveVideoPose(
   timestampMs: number
 ): Promise<NormalizedLandmark[] | null> {
   if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null;
+  const stream = video.srcObject;
   const landmarker = await getVideoPoseLandmarker();
+  if (!stream || video.srcObject !== stream || video.readyState < 2) return null;
   const result = landmarker.detectForVideo(video, timestampMs);
   const first = result.landmarks?.[0];
   if (!first || first.length === 0) return null;

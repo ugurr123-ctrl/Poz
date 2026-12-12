@@ -1,8 +1,8 @@
-# POZ — Premium Camera & Pose Guide
+# Pozora: Pose Camera
 
 **Hayalindeki kareyi yakala. / Capture your vision.**
 
-POZ, beğendiğin referans fotoğrafları canlı kamera görüntüsünün üzerine yarı saydam katman (Ghost Mode) veya cihaz içi yapay zekâ rehberleri (Silhouette, Outline, Skeleton) olarak yansıtan, analog film efektli, monokrom tasarımlı mobil kamera uygulamasıdır.
+Pozora, beğendiğin referans fotoğrafları canlı kamera görüntüsünün üzerine yarı saydam katman (Ghost Mode) veya cihaz içi yapay zekâ rehberleri (Silhouette, Outline, Skeleton) olarak yansıtan, analog film efektli, monokrom tasarımlı mobil kamera uygulamasıdır.
 
 ---
 
@@ -51,7 +51,7 @@ npm run build
 
 ## Tamamlanan Özellikler
 
-- **Marka Kimliği ve Tasarım**: Tamamen monokrom (`#080809`, `#101012`, `#292B30`, `#414349`, `#858991`, `#C9CDD3`, `#E1E3E7`, `#F3F4F6`), kamera lensli metalik POZ logosu, açılış animasyonu ve 3 adımlı ilk kullanım tanıtımı.
+- **Marka Kimliği ve Tasarım**: Tamamen monokrom (`#080809`, `#101012`, `#292B30`, `#414349`, `#858991`, `#C9CDD3`, `#E1E3E7`, `#F3F4F6`), kamera lensli metalik Pozora logosu, açılış animasyonu ve 3 adımlı ilk kullanım tanıtımı.
 - **Keşfet Ekranı**: 20 kategorili yatay filtreleme, canlı arama, Pinterest tarzı asimetrik masonry akışı, favorileme, koleksiyona ekleme ve tek dokunuşla "Pozu kullan".
 - **Referanslarım Ekranı**: Çoklu fotoğraf yükleme, IndexedDB kalıcı depolama, varsayılan ve özel koleksiyon oluşturma/yeniden adlandırma/silme, doğrudan kamerada açma.
 - **Canlı Kamera & Ghost Mode**:
@@ -61,7 +61,7 @@ npm run build
 - **4 Referans Rehber Modu**: Ghost Mode, Silhouette Mode (MediaPipe ImageSegmenter), Outline Mode (maskeden gerçek Sobel kontur çıkarımı), Skeleton Mode (MediaPipe PoseLandmarker).
 - **Akıllı Poz Asistanı, Otomatik Çekim & Sesli Yönlendirme**: Vücut oranlarından bağımsız poz/kadraj uyum skoru (`POZ UYUMU %XX`), Türkçe/İngilizce anlık yönlendirmeler, ayarlanabilir eşikli otomatik geri sayım çekimi ve Web Speech API sesli rehber.
 - **14 Analog Filtre & Fotoğraf Düzenleme Stüdyosu**: Original, Silver 01, Silver 02, Film 98, Noir, Classic, Soft Flash, Warm Film, Cold Film, Night Flash, Dream, Disposable, Grain, Cinema Vintage; 12 ince ayar aracı, kırpma, döndürme, tarih damgası, geri/ileri al ve orijinali koruyarak kopya kaydetme.
-- **Karşılaştırma & Paylaşım**: Yan yana, kaydırmalı ayırıcı ve hayalet karşılaştırma; isteğe bağlı POZ imzalı önce-sonra dışa aktarma şablonu.
+- **Karşılaştırma & Paylaşım**: Yan yana, kaydırmalı ayırıcı ve hayalet karşılaştırma; isteğe bağlı Pozora imzalı önce-sonra dışa aktarma şablonu.
 - **Albümler, Premium ve Ayarlar**: Kronolojik film arşivi, tam Türkçe/İngilizce dil desteği, mağaza entegrasyonuna hazır Premium ekranı, gizlilik/kullanım koşulları ve onaylı yerel veri temizleme.
 
 ---
@@ -74,36 +74,17 @@ npm run build
 
 ---
 
-## iOS ve Android (Capacitor) Dönüşüm Adımları
+## iOS hazırlığı (Capacitor)
 
-Proje, `dist/` statik çıktısı ve modüler servis katmanı (`src/services/platformService.ts`, `src/storage/db.ts`) ile doğrudan Capacitor'a hazır tasarlanmıştır:
+iOS projesi depoda hazır. Yeni bir proje başlatma veya uygulama kimliğini yeniden tanımlama.
 
 ```bash
-# 1. Capacitor çekirdeğini ve yerel eklentileri ekle
-npm install @capacitor/core @capacitor/cli @capacitor/ios @capacitor/android
-npm install @capacitor/haptics @capacitor/filesystem @capacitor/share @capacitor/preferences
-
-# 2. Capacitor projesini başlat
-npx cap init "POZ" "app.poz.camera" --web-dir dist
-
-# 3. Web uygulamasını derle ve yerel platformları ekle
+bun install --frozen-lockfile
+npm run lint
+npm test
 npm run build
-npx cap add ios
-npx cap add android
-
-# 4. İzinleri ekle
-# iOS (ios/App/App/Info.plist):
-#   NSCameraUsageDescription
-#   NSPhotoLibraryAddUsageDescription
-#   NSPhotoLibraryUsageDescription
-# Android (android/app/src/main/AndroidManifest.xml):
-#   android.permission.CAMERA
-#   android.permission.READ_MEDIA_IMAGES
-
-# 5. Senkronize et ve Xcode / Android Studio'da aç
-npx cap sync
+npx cap sync ios
 npx cap open ios
-npx cap open android
 ```
 
-Mağaza yayınında `src/services/platformService.ts` içindeki `requestStorePurchase` ve `restoreStorePurchases` fonksiyonları RevenueCat (`@revenuecat/purchases-capacitor`) veya `cordova-plugin-purchase` ile doğrudan bağlanabilir.
+Xcode’da imzalı derleme ve gerçek cihaz kontrolleri yapılmadan yayınlama. iOS ayarlarında Kamera ve yalnızca Fotoğraflar’a ekleme izinleri mevcut. Android projesi bu sürüme dahil değil. Mağaza metinleri ve görsel üretim adımları için [mağaza paketine](store/README.md) bak.

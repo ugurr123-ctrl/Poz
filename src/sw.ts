@@ -36,7 +36,7 @@ registerRoute(
   })
 );
 
-// Cache POZ editorial pose images for instant, smooth scrolling & offline access
+// Cache Pozora editorial pose images for instant, smooth scrolling & offline access
 registerRoute(
   ({ request, url }) =>
     request.destination === 'image' && url.pathname.startsWith('/src/assets/images/'),
@@ -154,7 +154,7 @@ async function displayPozNotification(options: {
 
 // 1. Web Push event — delivers notifications even when the app is completely closed
 self.addEventListener('push', (event) => {
-  const defaultTitle = 'POZ';
+  const defaultTitle = 'Pozora';
   let payload: { title?: string; body?: string; tag?: string; url?: string } = {};
 
   if (event.data) {
@@ -296,7 +296,7 @@ self.addEventListener('message', (event) => {
   }
 });
 
-// 5. Notification tap opens or focuses POZ directly on the right tab
+// 5. Notification tap opens or focuses Pozora directly on the right tab
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const targetUrl =

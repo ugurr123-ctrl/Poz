@@ -17,3 +17,63 @@ workflows:
           xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build/ios build
     artifacts:
       - build/ios/Build/Products/Debug-iphonesimulator/App.app
+
+  pozora-ios-internal:
+    name: Pozora signed iOS internal TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    integrations:
+      app_store_connect: party-box
+    environment:
+      node: 24
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.ugurbilgin.poz
+    scripts:
+      - name: Build, test and sync Pozora
+        script: |
+          set -euo pipefail
+          npx --yes bun@1.4.5 install --frozen-lockfile
+          npm run lint
+          npm test
+          npm run build
+          ./node_modules/.bin/cap sync ios
+      - name: Apply internal-only TestFlight signing
+        script: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          p = Path('ios/App/App.xcodeproj/project.pbxproj')
+          n = os.environ['PROJECT_BUILD_NUMBER']
+          assert n.isdecimal() and int(n) > 0
+          s, count = re.subn(r'CURRENT_PROJECT_VERSION = [^;]+;', f'CURRENT_PROJECT_VERSION = {n};', p.read_text())
+          assert count == 2
+          p.write_text(s)
+          PY
+          xcode-project use-profiles --project ios/App/App.xcodeproj --custom-export-options='{"testFlightInternalTestingOnly":true}'
+      - name: Archive and verify the signed IPA
+        script: |
+          set -euo pipefail
+          xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App
+          ipa="$(find build/ios/ipa -maxdepth 1 -type f -name '*.ipa' -print -quit)"
+          test -n "$ipa"
+          dir="$(mktemp -d)"
+          trap 'rm -rf "$dir"' EXIT
+          unzip -q "$ipa" -d "$dir"
+          app="$(find "$dir/Payload" -maxdepth 1 -type d -name '*.app' -print -quit)"
+          test -n "$app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = "com.ugurbilgin.poz"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$app/Info.plist")" = "Pozora"
+          test -n "$(/usr/libexec/PlistBuddy -c 'Print :NSCameraUsageDescription' "$app/Info.plist")"
+          test -n "$(/usr/libexec/PlistBuddy -c 'Print :NSPhotoLibraryAddUsageDescription' "$app/Info.plist")"
+          codesign --verify --deep --strict "$app"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false

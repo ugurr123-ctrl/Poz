@@ -25,7 +25,8 @@ import {
   ANALOG_FILTERS,
   renderProcessedPhoto,
 } from '../filters/analogFilters';
-import { downloadDataUrl, shareImageDataUrl } from '../services/platformService';
+import { usePhotoExport } from '../services/usePhotoExport';
+import { Capacitor } from '@capacitor/core';
 import {
   isEditorToolPremium,
   isFilterPremium,
@@ -97,6 +98,10 @@ export const PhotoEditorScreen: React.FC<PhotoEditorScreenProps> = ({
   const [selectedTool, setSelectedTool] = useState<AdjustmentKey>('brightness');
   const [previewUrl, setPreviewUrl] = useState<string>(photo.editedDataUrl);
   const [rendering, setRendering] = useState(false);
+  const { exporting, exportMessage, runExport, clearExportMessage } = usePhotoExport(t);
+  const deviceSaveLabel = Capacitor.getPlatform() === 'ios' ? t.albums.saveToDevice : t.common.download;
+  const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
   const [savedToast, setSavedToast] = useState<string | null>(null);
 
   const sourceImgRef = useRef<HTMLImageElement | null>(null);
@@ -144,6 +149,7 @@ export const PhotoEditorScreen: React.FC<PhotoEditorScreenProps> = ({
 
   // Load original image once for non-destructive studio re-rendering
   useEffect(() => {
+    sourceImgRef.current = null;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
@@ -152,7 +158,7 @@ export const PhotoEditorScreen: React.FC<PhotoEditorScreenProps> = ({
         const rendered = renderProcessedPhoto(img, edits, {
           maxDimension: 1200,
           date: new Date(photo.createdAt),
-          protectedPreviewLabel: hasLockedPremiumEdits ? 'POZ PRO · PREVIEW' : undefined,
+          protectedPreviewLabel: hasLockedPremiumEdits ? 'Pozora PRO · PREVIEW' : undefined,
         });
         setPreviewUrl(rendered);
       } catch {
@@ -160,6 +166,7 @@ export const PhotoEditorScreen: React.FC<PhotoEditorScreenProps> = ({
       }
     };
     img.src = photo.originalDataUrl;
+    return () => { img.onload = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [photo.originalDataUrl]);
 
@@ -173,7 +180,7 @@ export const PhotoEditorScreen: React.FC<PhotoEditorScreenProps> = ({
         const rendered = renderProcessedPhoto(img, edits, {
           maxDimension: 1200,
           date: new Date(photo.createdAt),
-          protectedPreviewLabel: hasLockedPremiumEdits ? 'POZ PRO · PREVIEW' : undefined,
+          protectedPreviewLabel: hasLockedPremiumEdits ? 'Pozora PRO · PREVIEW' : undefined,
         });
         setPreviewUrl(rendered);
       } catch {
@@ -204,33 +211,44 @@ export const PhotoEditorScreen: React.FC<PhotoEditorScreenProps> = ({
       onRequirePremium(lockedFeatureKey);
       return;
     }
-    const fullUrl = renderFullResolution();
-    const now = Date.now();
-    if (asCopy) {
-      const copy: CapturedPhoto = {
-        ...photo,
-        id: `poz-copy-${now}-${Math.random().toString(36).slice(2, 6)}`,
-        editedDataUrl: fullUrl,
-        updatedAt: now,
-        createdAt: now,
-        isEdited: true,
-        filterId: edits.filterId,
-        edits: { ...edits },
-      };
-      await onSaveCopy(copy);
-    } else {
-      const updated: CapturedPhoto = {
-        ...photo,
-        editedDataUrl: fullUrl,
-        updatedAt: now,
-        isEdited: true,
-        filterId: edits.filterId,
-        edits: { ...edits },
-      };
-      await onSaveUpdate(updated);
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    clearExportMessage();
+    setSavedToast(null);
+    try {
+      const fullUrl = renderFullResolution();
+      const now = Date.now();
+      if (asCopy) {
+        const copy: CapturedPhoto = {
+          ...photo,
+          id: `poz-copy-${now}-${Math.random().toString(36).slice(2, 6)}`,
+          editedDataUrl: fullUrl,
+          updatedAt: now,
+          createdAt: now,
+          isEdited: true,
+          filterId: edits.filterId,
+          edits: { ...edits },
+        };
+        await onSaveCopy(copy);
+      } else {
+        const updated: CapturedPhoto = {
+          ...photo,
+          editedDataUrl: fullUrl,
+          updatedAt: now,
+          isEdited: true,
+          filterId: edits.filterId,
+          edits: { ...edits },
+        };
+        await onSaveUpdate(updated);
+      }
+      setSavedToast(t.common.saved);
+    } catch {
+      setSavedToast(t.common.localPhotoSaveFailed);
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
-    setSavedToast(t.common.saved);
-    window.setTimeout(() => setSavedToast(null), 1800);
   };
 
   const handleExport = async (mode: 'download' | 'share') => {
@@ -238,13 +256,9 @@ export const PhotoEditorScreen: React.FC<PhotoEditorScreenProps> = ({
       onRequirePremium(lockedFeatureKey);
       return;
     }
-    const fullUrl = renderFullResolution();
-    const filename = `POZ_${new Date(photo.createdAt).toISOString().slice(0, 10)}.jpg`;
-    if (mode === 'download') {
-      downloadDataUrl(fullUrl, filename);
-    } else {
-      await shareImageDataUrl(fullUrl, filename, 'POZ');
-    }
+    const filename = `Pozora_${new Date(photo.createdAt).toISOString().slice(0, 10)}.jpg`;
+    setSavedToast(null);
+    await runExport(mode, renderFullResolution, filename);
   };
 
   return (
@@ -323,6 +337,7 @@ export const PhotoEditorScreen: React.FC<PhotoEditorScreenProps> = ({
             )}
             <button
               type="button"
+              disabled={saving}
               onClick={() => void handleSave(false)}
               className={`h-9 px-3 sm:px-3.5 text-xs font-semibold flex items-center gap-1.5 active:scale-95 transition shrink-0 ${
                 hasLockedPremiumEdits
@@ -369,9 +384,9 @@ export const PhotoEditorScreen: React.FC<PhotoEditorScreenProps> = ({
           } ${hasLockedPremiumEdits ? 'pointer-events-none select-none' : ''}`}
         />
 
-        {savedToast && (
-          <div className="absolute top-5 left-1/2 -translate-x-1/2 px-4 py-2 bg-[#E1E3E7] text-[#080809] text-xs font-semibold">
-            {savedToast}
+        {(exportMessage || savedToast) && (
+          <div role="status" className="absolute top-5 max-w-[90%] left-1/2 -translate-x-1/2 px-4 py-2 bg-[#E1E3E7] text-[#080809] text-xs font-semibold">
+            {exportMessage || savedToast}
           </div>
         )}
       </ProtectedMediaGuard>
@@ -602,6 +617,7 @@ export const PhotoEditorScreen: React.FC<PhotoEditorScreenProps> = ({
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
+                disabled={saving}
                 onClick={() => void handleSave(true)}
                 className={`flex-1 h-9 px-3 text-[11px] border poz-hairline bg-[#080809] inline-flex items-center justify-center gap-1.5 min-w-0 transition ${
                   hasLockedPremiumEdits
@@ -614,8 +630,9 @@ export const PhotoEditorScreen: React.FC<PhotoEditorScreenProps> = ({
               </button>
               <button
                 type="button"
+                disabled={exporting}
                 onClick={() => void handleExport('download')}
-                aria-label={t.common.download}
+                aria-label={deviceSaveLabel}
                 className={`h-9 px-3 border poz-hairline bg-[#080809] flex items-center justify-center gap-1.5 text-[11px] shrink-0 transition ${
                   hasLockedPremiumEdits
                     ? 'text-[#858991] hover:text-[#C9CDD3]'
@@ -627,10 +644,11 @@ export const PhotoEditorScreen: React.FC<PhotoEditorScreenProps> = ({
                 ) : (
                   <Download className="w-3.5 h-3.5" />
                 )}
-                <span className="hidden sm:inline">{t.common.download}</span>
+                <span className="hidden sm:inline">{deviceSaveLabel}</span>
               </button>
               <button
                 type="button"
+                disabled={exporting}
                 onClick={() => void handleExport('share')}
                 aria-label={t.common.share}
                 className={`h-9 px-3 border poz-hairline bg-[#080809] flex items-center justify-center gap-1.5 text-[11px] shrink-0 transition ${

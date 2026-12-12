@@ -28,9 +28,9 @@ export const PozLogo: React.FC<PozLogoProps> = ({
         className={`inline-flex items-center font-semibold tracking-[0.26em] uppercase poz-metal-text select-none whitespace-nowrap shrink-0 ${
           size === 'sm' ? 'text-base' : size === 'lg' ? 'text-2xl' : 'text-lg'
         } ${className}`}
-        aria-label="POZ"
+        aria-label="Pozora"
       >
-        POZ
+        Pozora
       </span>
     );
   }
@@ -39,17 +39,17 @@ export const PozLogo: React.FC<PozLogoProps> = ({
     <div
       className={`relative inline-flex items-center justify-center select-none overflow-hidden ${className}`}
       style={{ width, height }}
-      aria-label="POZ"
+      aria-label="Pozora"
     >
       <svg
-        viewBox="0 0 240 80"
+        viewBox="0 0 430 80"
         width={width}
         height={height}
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         className="w-full h-full"
         role="img"
-        aria-label="POZ Logo"
+        aria-label="Pozora Logo"
       >
         <defs>
           <linearGradient id="pozMetal" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -112,6 +112,10 @@ export const PozLogo: React.FC<PozLogoProps> = ({
           d="M167 14H216V24.6L184.6 54.8H216.5V66H166.2V55.4L197.6 25.2H167V14Z"
           fill="url(#pozMetal)"
         />
+        {/* O, R and A complete the Pozora wordmark. */}
+        <path d="M252 12a28 28 0 1 0 0 56 28 28 0 0 0 0-56Zm0 13a15 15 0 1 1 0 30 15 15 0 0 1 0-30Z" fill="url(#pozMetal)" />
+        <path d="M293 14h26c14 0 22 7 22 18 0 8-4 14-11 17l15 17h-17l-13-15h-9v15h-13V14Zm13 12v13h12c6 0 9-2 9-7s-3-6-9-6h-12Z" fill="url(#pozMetal)" />
+        <path d="M376 14h15l22 52h-15l-4-11h-22l-4 11h-15l23-52Zm0 30h14l-7-18-7 18Z" fill="url(#pozMetal)" />
       </svg>
 
       {sheen && (

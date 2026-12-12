@@ -1,0 +1,48 @@
+{
+  "tr": {
+    "name":"Pozora: Poz Rehberi",
+    "subtitle":"Canlı poz, analog filtreler",
+    "keywords":"fotoğraf,kamera,çekim,portre,selfie,kadraj,pozlar,hayalet,referans,film,estetik,düzenleyici",
+    "promo":"Bir poz seç, canlı kamerada referansla hizalan ve çek. Doğal karelerini analog film filtreleriyle düzenle.",
+    "intro":"Fotoğraf çekilirken ellerini nereye koyacağını düşünmek yerine, canlı kamerada takip edebileceğin bir poz seç. Pozora referansı çekimden önce kadrajına taşır; fotoğrafına çizgi ya da katman basmaz.",
+    "bullets":["Poz fikirlerine göz at.","Canlı kamerada saydam referansla kadrajını hizala.","Kendi referans fotoğrafını içe aktar.","Çekimini analog film filtreleriyle düzenle.","Fotoğraflar’a kaydet veya paylaş."],
+    "cards":[["01 / CANLI REHBER","Pozunu kadraja\nyerleştir","Referansı canlı kamerada takip et."],["02 / POZ ARŞİVİ","Sana uyan\npozu bul","Farklı çekimler için poz fikirleri."],["03 / FİLM GÖRÜNÜMÜ","Kareye kendi\ntarzını kat","Analog film filtrelerini dene."],["04 / ALBÜM","Çekimlerin\nbir arada","Karelerini aç, düzenle ve paylaş."]]
+  },
+  "en-US": {
+    "name":"Pozora: Pose Camera",
+    "subtitle":"Live Pose Guide & Film Filters",
+    "keywords":"photo,posing,selfie,portrait,overlay,reference,ghost,analog,editor,pictures,aesthetic,photography",
+    "promo":"Find a pose, line up your shot with a live reference, then give your photo a film-inspired finish.",
+    "intro":"Not sure what to do with your hands in a photo? Choose a pose and follow a see-through reference right in the live camera. The guide helps you line up the shot and stays out of the finished photo.",
+    "bullets":["Browse pose ideas.","Line up your shot with a see-through overlay.","Import your own reference photo.","Edit with film-inspired filters.","Save to Photos or share."],
+    "cards":[["01 / LIVE GUIDE","Frame your\nnext pose","Follow the reference in the live camera."],["02 / POSE LIBRARY","Find a pose\nthat feels like you","Explore ideas for different shoots."],["03 / FILM LOOK","Make the\nshot yours","Try film-inspired filters."],["04 / YOUR ALBUM","Your shots,\ntogether","Open, edit and share your photos."]]
+  },
+  "de-DE": {
+    "name":"Pozora: Kamera mit Posenhilfe","subtitle":"Live-Posen & Filmfilter","keywords":"foto,selfie,porträt,vorlage,kadrierung,analog,bearbeitung,outfit,bilder,posenideen",
+    "promo":"Wähle eine Pose, richte dich in der Live-Kamera aus und bearbeite dein Foto mit Filmfiltern.",
+    "intro":"Wohin mit den Händen auf einem Foto? Wähle eine Pose und orientiere dich an einer transparenten Vorlage in der Live-Kamera. Die Vorlage erscheint nicht auf dem fertigen Foto.",
+    "bullets":["Entdecke Posenideen.","Richte dich an einer transparenten Vorlage aus.","Importiere ein eigenes Referenzfoto.","Bearbeite Fotos mit Filmfiltern.","Speichere oder teile deine Fotos."],
+    "cards":[["01 / LIVE-HILFE","Finde deinen\nBildausschnitt","Folge der Vorlage in der Live-Kamera."],["02 / POSENIDEEN","Finde deine\nLieblingspose","Ideen für unterschiedliche Aufnahmen."],["03 / FILMLOOK","Dein Foto,\ndein Stil","Probiere analoge Filmfilter aus."],["04 / DEIN ALBUM","Alle Bilder\nan einem Ort","Öffne, bearbeite und teile Fotos."]]
+  },
+  "fr-FR": {
+    "name":"Pozora : Caméra et poses","subtitle":"Guide de pose et filtres","keywords":"photo,selfie,portrait,calque,référence,argentique,cadrage,retouche,photographie,modèle",
+    "promo":"Choisissez une pose, cadrez avec un repère en direct et retouchez votre photo avec des filtres argentiques.",
+    "intro":"Vous ne savez pas où mettre les mains sur une photo ? Choisissez une pose et suivez un modèle transparent directement dans la caméra. Le modèle reste absent du cliché final.",
+    "bullets":["Découvrez des idées de poses.","Cadrez grâce à un modèle transparent.","Importez votre propre référence.","Essayez des filtres argentiques.","Enregistrez ou partagez vos clichés."],
+    "cards":[["01 / GUIDE EN DIRECT","Cadrez votre\nprochaine pose","Suivez le modèle dans la caméra."],["02 / IDÉES DE POSES","Trouvez une pose\nqui vous ressemble","Des idées pour varier vos photos."],["03 / EFFET ARGENTIQUE","Un cliché\nà votre image","Essayez des filtres argentiques."],["04 / VOTRE ALBUM","Vos photos\nau même endroit","Ouvrez, retouchez et partagez."]]
+  },
+  "es-ES": {
+    "name":"Pozora: Cámara de poses","subtitle":"Guía en vivo y filtros","keywords":"foto,selfie,retrato,referencia,analógico,marco,edición,imagen,encuadre,fotografía",
+    "promo":"Elige una pose, encuadra con una referencia en directo y dale a tu foto un acabado de película.",
+    "intro":"¿No sabes qué hacer con las manos al posar? Elige una idea y sigue una referencia transparente en la cámara. La guía no aparece en la foto final.",
+    "bullets":["Explora ideas para posar.","Encuadra con una referencia transparente.","Importa tu propia foto de referencia.","Edita con filtros de estilo analógico.","Guarda o comparte tus fotos."],
+    "cards":[["01 / GUÍA EN VIVO","Encuadra\ntu próxima pose","Sigue la referencia en la cámara."],["02 / IDEAS DE POSES","Encuentra\ntu pose","Explora ideas para cada sesión."],["03 / ESTILO ANALÓGICO","Dale tu estilo\na la foto","Prueba filtros de película."],["04 / TU ÁLBUM","Todas tus fotos\nen un lugar","Abre, edita y comparte tus fotos."]]
+  },
+  "it-IT": {
+    "name":"Pozora: Fotocamera e pose","subtitle":"Guida dal vivo e filtri","keywords":"foto,selfie,ritratto,riferimento,pellicola,analogico,scatto,inquadratura,ritocco",
+    "promo":"Scegli una posa, inquadra con un riferimento dal vivo e prova i filtri ispirati alla pellicola.",
+    "intro":"Non sai dove mettere le mani in foto? Scegli una posa e segui il modello trasparente nella fotocamera. Il modello ti aiuta a inquadrare ma non appare nello scatto finale.",
+    "bullets":["Esplora idee per le pose.","Inquadra con un riferimento trasparente.","Importa una tua foto di riferimento.","Modifica con filtri ispirati alla pellicola.","Salva o condividi i tuoi scatti."],
+    "cards":[["01 / GUIDA DAL VIVO","Inquadra\nla tua posa","Segui il modello nella fotocamera."],["02 / IDEE PER LE POSE","Trova la posa\nche fa per te","Idee per scatti diversi."],["03 / LOOK ANALOGICO","Rendi tuo\nlo scatto","Prova filtri ispirati alla pellicola."],["04 / IL TUO ALBUM","I tuoi scatti\nin un posto","Apri, modifica e condividi le foto."]]
+  }
+}
