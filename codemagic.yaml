@@ -1,0 +1,19 @@
+workflows:
+  poz-ios-validation:
+    name: POZ iOS validation (unsigned)
+    max_build_duration: 25
+    environment:
+      node: 24
+      xcode: latest
+    scripts:
+      - name: Install locked dependencies and build
+        script: |
+          npx --yes bun@1.4.5 install --frozen-lockfile
+          npm run lint
+          npm run build
+          ./node_modules/.bin/cap sync ios
+      - name: Compile the iOS simulator target
+        script: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build/ios build
+    artifacts:
+      - build/ios/Build/Products/Debug-iphonesimulator/App.app

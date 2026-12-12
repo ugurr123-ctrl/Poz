@@ -1,6 +1,8 @@
 import { FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-vision';
 
-const WASM_ROOT = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm';
+const WASM_ROOT = import.meta.env.DEV
+  ? '/node_modules/@mediapipe/tasks-vision/wasm'
+  : '/mediapipe/wasm';
 const SELFIE_SEGMENTER_MODEL =
   'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
 

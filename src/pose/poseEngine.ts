@@ -1,7 +1,9 @@
 import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
 import { GhostTransform, NormalizedLandmark, PoseGuidanceKey, PoseMatchResult } from '../types';
 
-const WASM_ROOT = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm';
+const WASM_ROOT = import.meta.env.DEV
+  ? '/node_modules/@mediapipe/tasks-vision/wasm'
+  : '/mediapipe/wasm';
 const POSE_MODEL =
   'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 

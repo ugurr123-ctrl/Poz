@@ -1,0 +1,10 @@
+# POZ iOS release preparation
+- Draft App Store title: **POZ: Camera & Pose Guide**. Name and proposed bundle identifier `com.ugurbilgin.poz` require availability checks before registering anything in Apple.
+- Draft subtitle: **Photo overlays & film filters**.
+- Category: Photo & Video. Candidate first version: 1.0.0 (1). Current premium switch is off, and native billing does not exist. Do not advertise subscriptions or enable purchases in this build.
+- Core store copy: “Line up your shot with a see-through pose reference, then capture a photo without the guide overlaid. Explore pose ideas, import your own references, and edit your shots with film-style filters.”
+- Store images to capture from the actual iPhone build: camera with Ghost overlay, pose library, clean result, and filter editor. Avoid highlighting a camera control which that device does not support.
+- Camera: no request at launch; confirm UI path and iOS permission, denied/restricted state recovery, front/back, no unwanted background camera use. Check aspect ratios, photo result without overlay, share/save to Photos, camera recovery after returning from the background, and photo persistence/deletion across restarts.
+- AI pose modes: the WASM files now come from the same installed MediaPipe package. Model weights are still downloaded from Google; test first load on network and failure/fallback offline. Do not claim the AI modes always work offline before that is verified.
+- Privacy/support: verify a reachable support contact (repo points to support@pozcamera.app, ownership and delivery not verified). Prepare public privacy/support URLs after validating the behavior. Photos and references are intended to be processed/stored locally; validate with real-device network inspection and disclose third-party model requests appropriately. Confirm commercial use rights for bundled pose images before publishing.
+- Native validation: Codemagic unsigned simulator workflow is prepared. A macOS build, verified listing/identifier, signing setup and real iPhone TestFlight tests are still required. There is no automatic publishing in this workflow.
