@@ -1,3 +1,4 @@
+import { AutoSavePhotosToggle } from '../components/AutoSavePhotosToggle';
 import { Capacitor } from '@capacitor/core';
 import React, { useEffect, useRef, useState } from 'react';
 import { Bell, BellRing, Camera, ChevronRight, Clock, Send, Trash2, X } from 'lucide-react';
@@ -7,7 +8,7 @@ import { SYSTEM_COPY } from '../i18n/systemTranslations';
 import { PozLogo } from '../components/PozLogo';
 import { PWAInstallCard } from '../components/PWAInstallCard';
 import { usePWAInstall } from '../hooks/usePWAInstall';
-import { requestDevicePhotoPermission, restoreStorePurchases, supportsDevicePhotoLibrary } from '../services/platformService';
+import { restoreStorePurchases, supportsDevicePhotoLibrary } from '../services/platformService';
 import { PREMIUM_PAYWALL_ENABLED } from '../services/premiumService';
 import {
   getNotificationPermission,
@@ -52,7 +53,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = React.memo(
     );
     const [camPermission, setCamPermission] = useState<CameraPermissionState>('unknown');
     const [requestingCam, setRequestingCam] = useState(false);
-    const [requestingPhotos, setRequestingPhotos] = useState(false);
     const cameraRequest = useRef<AbortController | null>(null);
     useEffect(() => () => cameraRequest.current?.abort(), []);
 
@@ -76,24 +76,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = React.memo(
     const showToast = (msg: string) => {
       setNotice(msg);
       window.setTimeout(() => setNotice(null), 3600);
-    };
-
-    const toggleAutoSaveToPhotos = async () => {
-      if (settings.autoSaveToPhotos) {
-        onUpdateSettings({ autoSaveToPhotos: false });
-        return;
-      }
-      if (requestingPhotos) return;
-      setRequestingPhotos(true);
-      try {
-        const granted = await requestDevicePhotoPermission();
-        if (granted) onUpdateSettings({ autoSaveToPhotos: true });
-        else showToast(t.common.photoPermission);
-      } catch {
-        showToast(t.common.photoExportFailed);
-      } finally {
-        setRequestingPhotos(false);
-      }
     };
 
     const handleToggleNotifications = async () => {
@@ -560,23 +542,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = React.memo(
                   </div>
                 );
               })}
-              {supportsDevicePhotoLibrary() && (
-                <div className="px-4 py-3.5 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm text-[#E1E3E7]">{t.settings.autoSaveToPhotos}</p>
-                    <p id="auto-save-photos-help" className="mt-1 text-xs text-[#858991]">{t.settings.autoSaveToPhotosDesc}</p>
-                  </div>
-                  <button type="button" role="switch"
-                    aria-label={t.settings.autoSaveToPhotos}
-                    aria-describedby="auto-save-photos-help"
-                    aria-checked={settings.autoSaveToPhotos}
-                    disabled={requestingPhotos}
-                    onClick={() => void toggleAutoSaveToPhotos()}
-                    className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 disabled:opacity-50 ${settings.autoSaveToPhotos ? 'bg-[#E1E3E7]' : 'bg-[#292B30]'}`}>
-                    <span className={`block w-5 h-5 rounded-full transition-transform ${settings.autoSaveToPhotos ? 'translate-x-5 bg-[#080809]' : 'translate-x-0 bg-[#858991]'}`} />
-                  </button>
-                </div>
-              )}
+              {supportsDevicePhotoLibrary() && <AutoSavePhotosToggle t={t}
+                enabled={settings.autoSaveToPhotos}
+                onChange={(autoSaveToPhotos) => onUpdateSettings({ autoSaveToPhotos })} />}
             </div>
           </section>
 

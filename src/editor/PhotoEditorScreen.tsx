@@ -1,3 +1,4 @@
+import { AutoSavePhotosToggle } from '../components/AutoSavePhotosToggle';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
@@ -38,6 +39,8 @@ interface PhotoEditorScreenProps {
   photo: CapturedPhoto;
   t: TranslationSchema;
   isPremiumActive: boolean;
+  autoSaveToPhotos: boolean;
+  onAutoSaveChange: (enabled: boolean) => void;
   onSaveUpdate: (updated: CapturedPhoto) => Promise<void>;
   onSaveCopy: (copy: CapturedPhoto) => Promise<void>;
   onOpenCompare: (photo: CapturedPhoto) => void;
@@ -86,6 +89,8 @@ export const PhotoEditorScreen: React.FC<PhotoEditorScreenProps> = ({
   photo,
   t,
   isPremiumActive,
+  autoSaveToPhotos,
+  onAutoSaveChange,
   onSaveUpdate,
   onSaveCopy,
   onOpenCompare,
@@ -99,7 +104,8 @@ export const PhotoEditorScreen: React.FC<PhotoEditorScreenProps> = ({
   const [previewUrl, setPreviewUrl] = useState<string>(photo.editedDataUrl);
   const [rendering, setRendering] = useState(false);
   const { exporting, exportMessage, runExport, clearExportMessage } = usePhotoExport(t);
-  const deviceSaveLabel = Capacitor.getPlatform() === 'ios' ? t.albums.saveToDevice : t.common.download;
+  const isIOS = Capacitor.getPlatform() === 'ios';
+  const deviceSaveLabel = isIOS ? t.albums.saveToDevice : t.common.download;
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const [savedToast, setSavedToast] = useState<string | null>(null);
@@ -357,6 +363,17 @@ export const PhotoEditorScreen: React.FC<PhotoEditorScreenProps> = ({
           </div>
         </div>
       </header>
+
+      {isIOS && <div className="shrink-0 border-b poz-hairline bg-[#101012]">
+        <div className="mx-auto max-w-2xl">
+          <button type="button" disabled={exporting} onClick={() => void handleExport('download')}
+            className="mx-4 mt-2 flex min-h-11 w-[calc(100%-2rem)] items-center justify-center gap-2 bg-[#E1E3E7] px-3 text-sm font-semibold text-[#080809] disabled:opacity-50">
+            {hasLockedPremiumEdits ? <Lock size={16} /> : <Download size={16} />}
+            {deviceSaveLabel}
+          </button>
+          <AutoSavePhotosToggle t={t} enabled={autoSaveToPhotos} onChange={onAutoSaveChange} />
+        </div>
+      </div>}
 
       {/* Main Photo Canvas with Anti-Screenshot & Anti-Save Protection for Locked Premium Effects */}
       <ProtectedMediaGuard
@@ -628,6 +645,7 @@ export const PhotoEditorScreen: React.FC<PhotoEditorScreenProps> = ({
                 {hasLockedPremiumEdits && <Lock className="w-3 h-3 shrink-0" />}
                 <span className="truncate">{t.editor.saveCopy}</span>
               </button>
+              {!isIOS && (
               <button
                 type="button"
                 disabled={exporting}
@@ -646,6 +664,7 @@ export const PhotoEditorScreen: React.FC<PhotoEditorScreenProps> = ({
                 )}
                 <span className="hidden sm:inline">{deviceSaveLabel}</span>
               </button>
+              )}
               <button
                 type="button"
                 disabled={exporting}

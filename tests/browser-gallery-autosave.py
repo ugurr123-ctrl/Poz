@@ -57,8 +57,21 @@ with sync_playwright() as p:
     toggle=setting()
     expect(toggle).to_have_attribute('aria-checked','false')
     shoot()
+    visible_save = page.get_by_role('button', name='Save to Photos', exact=True)
+    expect(visible_save).to_be_visible()
+    assert visible_save.inner_text().strip() == 'Save to Photos'
+    editor_switch = page.get_by_role('switch', name='Save shots to Photos', exact=True).last
+    expect(editor_switch).to_be_visible()
     assert page.evaluate("galleryEvents.filter(e=>e.method==='save').length") == 2
     assert page.evaluate("galleryEvents.filter(e=>e.method==='requestAddPermission').length") == 2
     assert page.evaluate("""async()=> (await (await import('/src/storage/db.ts')).loadPhotos()).length""") == 3
+    visible_save.click()
+    expect(page.get_by_text('To save the photo, allow Pozora to add photos in Settings.', exact=True).last).to_be_visible()
+    page.evaluate('photosPermitted = true')
+    visible_save.click()
+    page.wait_for_function("galleryEvents.filter(e=>e.method==='save').length===4")
+    assert page.evaluate("galleryEvents.at(-1).jpeg") is True
+    editor_switch.click()
+    expect(editor_switch).to_have_attribute('aria-checked','true')
     print('Auto-save: default off, ask on enable, save once per capture, keep local copy after revocation, no save when off.')
     b.close()

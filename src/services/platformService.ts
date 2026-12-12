@@ -104,7 +104,7 @@ interface NativePhotoExport {
 const photoExport = registerPlugin<NativePhotoExport>('PozPhotoExport');
 
 export function supportsDevicePhotoLibrary(): boolean {
-  return Capacitor.getPlatform() === 'ios' && Capacitor.isPluginAvailable('PozPhotoExport');
+  return Capacitor.getPlatform() === 'ios';
 }
 
 export async function requestDevicePhotoPermission(): Promise<boolean> {

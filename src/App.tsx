@@ -604,6 +604,8 @@ export default function App() {
       {editingPhoto && (
         <PhotoEditorScreen
           photo={editingPhoto}
+          autoSaveToPhotos={settings.autoSaveToPhotos}
+          onAutoSaveChange={(autoSaveToPhotos) => handleUpdateSettings({ autoSaveToPhotos })}
           t={t}
           isPremiumActive={isPremiumActive}
           onSaveUpdate={handleSavePhotoUpdate}
