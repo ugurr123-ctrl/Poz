@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActiveReferenceState,
   AppSettings,
@@ -34,6 +34,8 @@ import {
 import {
   PREMIUM_PAYWALL_ENABLED,
   premiumBillingAdapter,
+  hasActiveEntitlement,
+  type Entitlement,
   PremiumFeatureKey,
 } from './services/premiumService';
 import { SplashScreen } from './components/SplashScreen';
@@ -98,8 +100,49 @@ export default function App() {
     useState<PremiumFeatureKey | null>(null);
 
   const t = translations[settings.language] ?? translations.en;
-  const isPremiumActive =
-    !PREMIUM_PAYWALL_ENABLED || premiumBillingAdapter.isNativeStoreConnected();
+  const [entitlement, setEntitlement] = useState<Entitlement | null>(null);
+  const entitlementRevision = useRef(0);
+  const [entitlementClock, setEntitlementClock] = useState(Date.now);
+  const isPremiumActive = !PREMIUM_PAYWALL_ENABLED || hasActiveEntitlement(entitlement, entitlementClock);
+
+  useEffect(() => {
+    if (!PREMIUM_PAYWALL_ENABLED) return;
+    let live = true;
+    const refresh = () => {
+      if (document.visibilityState === 'hidden') return;
+      setEntitlementClock(Date.now());
+      const version = ++entitlementRevision.current;
+      void premiumBillingAdapter.getEntitlement().then(value => {
+        if (live && version === entitlementRevision.current) setEntitlement(value);
+      }).catch(() => {});
+    };
+    const listener = premiumBillingAdapter.listen(value => {
+      if (!live) return;
+      ++entitlementRevision.current;
+      setEntitlementClock(Date.now());
+      setEntitlement(value);
+    });
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      live = false;
+      document.removeEventListener('visibilitychange', refresh);
+      void listener.then(handle => handle.remove()).catch(() => {});
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!entitlement?.expiresAt || entitlement.expiresAt <= Date.now()) return;
+    const timer = window.setTimeout(() => setEntitlementClock(Date.now()),
+      Math.min(2_147_000_000, Math.max(10, entitlement.expiresAt - Date.now() + 10)));
+    return () => window.clearTimeout(timer);
+  }, [entitlement, entitlementClock]);
+
+  const keepEntitlement = (value: Entitlement) => {
+    ++entitlementRevision.current;
+    setEntitlementClock(Date.now());
+    setEntitlement(value);
+  };
 
   // Keep the 5 default seeded collections synchronized with the active language unless user-renamed
   const localizedCollections = useMemo(() => {
@@ -230,6 +273,7 @@ export default function App() {
   const handleSelectTab = useCallback(
     (tab: AppTab) => {
       if (tab === 'camera') {
+        if (!isPremiumActive) { openPremiumModal(); return; }
         if (activeTab !== 'camera') {
           setPreviousTab(activeTab);
         }
@@ -237,19 +281,27 @@ export default function App() {
       }
       setActiveTab(tab);
     },
-    [activeTab]
+    [activeTab, isPremiumActive, openPremiumModal]
   );
 
   const handleOpenInCamera = useCallback(
     (dataUrl: string, name: string, preset?: CameraPreset) => {
+      if (!isPremiumActive) { openPremiumModal(); return; }
       if (activeTab !== 'camera') {
         setPreviousTab(activeTab);
       }
       setActiveReference({ dataUrl, name, preset });
       setActiveTab('camera');
     },
-    [activeTab]
+    [activeTab, isPremiumActive, openPremiumModal]
   );
+
+  useEffect(() => {
+    if (hydrated && settings.onboardingCompleted && activeTab === 'camera' && !isPremiumActive) {
+      setActiveTab('discover');
+      openPremiumModal();
+    }
+  }, [activeTab, hydrated, settings.onboardingCompleted, isPremiumActive, openPremiumModal]);
 
   // Discover favorites
   const handleToggleDiscoverFavorite = useCallback((poseId: string) => {
@@ -457,6 +509,7 @@ export default function App() {
   }, [previousTab]);
 
   const cameraStreamActive =
+    isPremiumActive &&
     hydrated &&
     !showSplash &&
     settings.onboardingCompleted &&
@@ -629,6 +682,8 @@ export default function App() {
       {showPremium && (
         <PremiumScreen
           t={t}
+          language={settings.language}
+          onEntitlement={keepEntitlement}
           requestedFeature={requestedPremiumFeature}
           onClose={() => {
             setShowPremium(false);

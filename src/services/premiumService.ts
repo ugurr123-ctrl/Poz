@@ -1,11 +1,8 @@
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { FilterId, OverlayMode } from '../types';
 
-/**
- * Master toggle for Pozora Premium paywall & restrictions.
- * Set to false to keep Premium restrictions passive so all features work without paywall prompts.
- * Flip to true when launching StoreKit / Google Play Billing subscriptions.
- */
-export const PREMIUM_PAYWALL_ENABLED = false;
+/** Only the native iOS app enforces the real StoreKit entitlement. */
+export const PREMIUM_PAYWALL_ENABLED = Capacitor.getPlatform() === 'ios' && Capacitor.isNativePlatform();
 
 export type PremiumFeatureKey =
   | 'silhouette_mode'
@@ -23,13 +20,23 @@ export interface StoreProductPlan {
   period: 'monthly' | 'yearly';
   priceDisplay: string | null; // null until StoreKit / Google Play Billing returns localized pricing
   storeReady: boolean;
+  trialEligible?: boolean;
 }
 
-export interface PurchaseResult {
-  ok: boolean;
-  reason?: 'store_unavailable' | 'cancelled' | 'no_receipt';
-  transactionId?: string;
+export type Entitlement = { isPremium: boolean; expiresAt?: number };
+export type PurchaseResult = {
+  status: 'purchased' | 'restored' | 'cancelled' | 'pending' | 'error' | 'none_found';
+  entitlement?: Entitlement;
+};
+interface PozStoreKitBridge {
+  getProducts(): Promise<{ products: Array<{ sku: string; priceDisplay: string; trialEligible: boolean }> }>;
+  purchase(options: { productId: string }): Promise<PurchaseResult>;
+  restorePurchases(): Promise<PurchaseResult>;
+  getCurrentEntitlement(): Promise<Entitlement>;
+  openSubscriptionManagement(): Promise<{ opened: boolean }>;
+  addListener(name: 'entitlementChanged', listener: (entitlement: Entitlement) => void): Promise<PluginListenerHandle>;
 }
+const native = registerPlugin<PozStoreKitBridge>('PozStoreKit');
 
 export const STORE_PLANS: StoreProductPlan[] = [
   {
@@ -89,30 +96,42 @@ export function hasFeatureAccess(
   return !feature;
 }
 
-/**
- * StoreKit 2 (iOS) / Google Play Billing (Android) Capacitor bridge interface.
- * In web environments, never simulates a successful purchase or receipt restore.
- */
+export function hasActiveEntitlement(entitlement: Entitlement | null, now = Date.now()): boolean {
+  return entitlement?.isPremium === true &&
+    typeof entitlement.expiresAt === 'number' && Number.isFinite(entitlement.expiresAt) &&
+    entitlement.expiresAt > now;
+}
+
+export function setLocalizedProducts(products: Awaited<ReturnType<PozStoreKitBridge['getProducts']>>['products']): StoreProductPlan[] {
+  return STORE_PLANS.map(plan => {
+    const product = products.find(item => item.sku === plan.sku && item.priceDisplay?.trim());
+    return product ? { ...plan, priceDisplay: product.priceDisplay, storeReady: true,
+      trialEligible: product.trialEligible === true } : plan;
+  });
+}
+
 export const premiumBillingAdapter = {
-  isNativeStoreConnected(): boolean {
-    return false;
-  },
-
+  isNativeStoreConnected: () => PREMIUM_PAYWALL_ENABLED && Capacitor.isPluginAvailable('PozStoreKit'),
   async fetchProducts(): Promise<StoreProductPlan[]> {
-    return STORE_PLANS;
+    if (!this.isNativeStoreConnected()) return STORE_PLANS;
+    return setLocalizedProducts((await native.getProducts()).products);
   },
-
-  async purchasePlan(_sku: string): Promise<PurchaseResult> {
-    return {
-      ok: false,
-      reason: 'store_unavailable',
-    };
+  async purchasePlan(sku: string): Promise<PurchaseResult> {
+    if (!this.isNativeStoreConnected() || !STORE_PLANS.some(plan => plan.sku === sku)) return { status: 'error' };
+    return native.purchase({ productId: sku });
   },
-
   async restorePurchases(): Promise<PurchaseResult> {
-    return {
-      ok: false,
-      reason: 'no_receipt',
-    };
+    if (!this.isNativeStoreConnected()) return { status: 'error' };
+    return native.restorePurchases();
+  },
+  async getEntitlement(): Promise<Entitlement> {
+    return this.isNativeStoreConnected() ? native.getCurrentEntitlement() : { isPremium: false };
+  },
+  async manage() {
+    if (this.isNativeStoreConnected()) await native.openSubscriptionManagement();
+  },
+  listen(callback: (entitlement: Entitlement) => void) {
+    if (this.isNativeStoreConnected()) return native.addListener('entitlementChanged', callback);
+    return Promise.resolve({ remove: async () => {} });
   },
 };

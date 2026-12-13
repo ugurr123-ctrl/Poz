@@ -6,6 +6,7 @@ final class PozBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(PozPhotoExport())
+        bridge?.registerPluginInstance(PozStoreKit())
     }
 }
 

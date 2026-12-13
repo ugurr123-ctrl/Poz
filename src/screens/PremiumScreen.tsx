@@ -1,14 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, Lock } from 'lucide-react';
 import { TranslationSchema } from '../i18n/translations';
 import { PozLogo } from '../components/PozLogo';
 import {
   premiumBillingAdapter,
   PremiumFeatureKey,
+  type Entitlement,
   STORE_PLANS,
 } from '../services/premiumService';
 
+import { subscriptionCopy } from '../i18n/subscriptionCopy';
+
 interface PremiumScreenProps {
+  language: string;
+  onEntitlement: (entitlement: Entitlement) => void;
   t: TranslationSchema;
   requestedFeature: PremiumFeatureKey | null;
   onClose: () => void;
@@ -16,24 +21,51 @@ interface PremiumScreenProps {
 
 export const PremiumScreen: React.FC<PremiumScreenProps> = ({
   t,
+  language,
+  onEntitlement,
   requestedFeature,
   onClose,
 }) => {
   const [selectedSku, setSelectedSku] = useState(STORE_PLANS[1].sku);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const handleSubscribe = async () => {
-    const res = await premiumBillingAdapter.purchasePlan(selectedSku);
-    if (!res.ok) {
-      setStatusMessage(t.premium.storeNotice);
-    }
-  };
+  const copy = subscriptionCopy(language);
+  const [plans, setPlans] = useState(STORE_PLANS);
+  const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const operation = useRef(false);
+  const selected = plans.find(plan => plan.sku === selectedSku);
 
-  const handleRestore = async () => {
-    const res = await premiumBillingAdapter.restorePurchases();
-    if (!res.ok) {
-      setStatusMessage(t.premium.restoreNotice);
-    }
+  useEffect(() => {
+    let live = true;
+    setLoading(true);
+    premiumBillingAdapter.fetchProducts().then(result => {
+      if (!live) return;
+      setPlans(result);
+      setSelectedSku(current => result.some(plan => plan.sku === current && plan.storeReady)
+        ? current : result.find(plan => plan.storeReady)?.sku ?? current);
+    }).catch(() => { if (live) setPlans(STORE_PLANS); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [attempt]);
+
+  const runStoreAction = async (restore: boolean) => {
+    if (operation.current || (!restore && (!selected?.storeReady || loading))) return;
+    operation.current = true;
+    setBusy(true);
+    setStatusMessage(null);
+    try {
+      const res = restore
+        ? await premiumBillingAdapter.restorePurchases()
+        : await premiumBillingAdapter.purchasePlan(selectedSku);
+      if (res.entitlement) onEntitlement(res.entitlement);
+      if (res.status === 'purchased' || res.status === 'restored') onClose();
+      else if (res.status === 'pending') setStatusMessage(copy.pending);
+      else if (res.status !== 'cancelled') setStatusMessage(restore && res.status === 'none_found'
+        ? t.premium.restoreNotice : copy.unavailable);
+    } catch { setStatusMessage(copy.unavailable); }
+    finally { operation.current = false; setBusy(false); }
   };
 
   return (
@@ -78,20 +110,20 @@ export const PremiumScreen: React.FC<PremiumScreenProps> = ({
           <p className="text-xs text-[#858991] max-w-sm mx-auto leading-relaxed">
             {t.premium.subtitle}
           </p>
-          <p className="font-mono text-[11px] text-[#C9CDD3] pt-1">
-            {t.premium.statusStandard}
-          </p>
+
         </section>
 
         {/* StoreKit / Google Play Billing Plan Selectors (Honest TBA pricing, no fake discounts) */}
         <section className="grid grid-cols-2 gap-2.5">
-          {STORE_PLANS.map((plan) => {
+          {plans.map((plan) => {
             const active = selectedSku === plan.sku;
             return (
               <button
                 key={plan.sku}
                 type="button"
                 onClick={() => setSelectedSku(plan.sku)}
+                disabled={busy || !plan.storeReady}
+                aria-pressed={active}
                 className={`p-3.5 text-left border transition ${
                   active
                     ? 'bg-[#18191D] border-[#E1E3E7]'
@@ -102,7 +134,7 @@ export const PremiumScreen: React.FC<PremiumScreenProps> = ({
                   {plan.period === 'monthly' ? t.premium.monthlyPlan : t.premium.yearlyPlan}
                 </div>
                 <div className="font-mono text-[11px] text-[#858991] mt-1.5">
-                  {plan.priceDisplay ?? t.premium.priceTba}
+                  {plan.priceDisplay ? `${plan.priceDisplay} / ${plan.period === 'monthly' ? copy.monthly : copy.yearly}` : '—'}
                 </div>
               </button>
             );
@@ -127,24 +159,11 @@ export const PremiumScreen: React.FC<PremiumScreenProps> = ({
           </ul>
         </section>
 
-        {/* Free Capabilities */}
-        <section className="p-5 bg-[#080809] border poz-hairline space-y-3">
-          <h2 className="text-sm font-medium text-[#C9CDD3] border-b poz-hairline pb-2.5">
-            {t.premium.freeTier}
-          </h2>
-          <ul className="space-y-2">
-            {t.premium.freeFeatures.map((feat) => (
-              <li key={feat} className="flex items-start gap-2.5 text-xs text-[#858991]">
-                <Check className="w-3.5 h-3.5 text-[#414349] mt-0.5 shrink-0" />
-                <span>{feat}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        {/* Honest Store & Pricing Notice */}
-        <section className="space-y-2 text-xs text-[#858991] leading-relaxed pb-2">
-          <p>{t.premium.pricingNotice}</p>
+        <section className="space-y-2 text-xs text-[#C9CDD3] leading-relaxed pb-2">
+          <p>{copy.archive}</p>
+          {!loading && !plans.some(plan => plan.storeReady) && <p role="status">
+            {copy.unavailable} <button type="button" className="underline" onClick={() => setAttempt(value => value + 1)}>{t.common.retry}</button>
+          </p>}
           {statusMessage && (
             <div className="p-3.5 bg-[#101012] border poz-hairline-strong text-[#E1E3E7]">
               {statusMessage}
@@ -158,18 +177,30 @@ export const PremiumScreen: React.FC<PremiumScreenProps> = ({
         <div className="p-4 max-w-2xl mx-auto w-full space-y-2">
           <button
             type="button"
-            onClick={() => void handleSubscribe()}
-            className="w-full h-12 poz-metal-bg text-[#080809] text-xs font-semibold tracking-wide active:scale-[0.99] transition"
+            disabled={loading || busy || !selected?.storeReady}
+            onClick={() => void runStoreAction(false)}
+            className="w-full h-12 poz-metal-bg text-[#080809] text-xs font-semibold tracking-wide active:scale-[0.99] transition disabled:opacity-50"
           >
-            {t.premium.subscribeCta}
+            {loading ? t.common.loading : selected?.trialEligible ? copy.trial : t.premium.subscribeCta}
           </button>
+          {selected?.priceDisplay && (
+            <p className="text-center text-xs leading-relaxed text-[#C9CDD3]">
+              {selected.trialEligible ? copy.after : copy.billing} {selected.priceDisplay} {selected.period === 'monthly' ? copy.monthly : copy.yearly}. {copy.renewal}
+            </p>
+          )}
           <button
             type="button"
-            onClick={() => void handleRestore()}
+            disabled={busy}
+            onClick={() => void runStoreAction(true)}
             className="w-full h-10 text-xs text-[#C9CDD3] hover:text-white"
           >
             {t.premium.restoreCta}
           </button>
+          <div className="flex flex-wrap justify-center gap-4 text-[11px] text-[#C9CDD3]">
+            <button type="button" onClick={() => void premiumBillingAdapter.manage().catch(() => setStatusMessage(copy.unavailable))}>{copy.manage}</button>
+            <a href="https://pozora-support.gleamingdaisy9.chatgpt.site/#privacy" target="_blank" rel="noreferrer">{copy.privacy}</a>
+            <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noreferrer">{copy.terms}</a>
+          </div>
         </div>
       </div>
     </div>
