@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Pozora</string>
+    <string name="title_activity_main">Pozora</string>
+    <string name="package_name">com.ugurbilgin.poz</string>
+    <string name="custom_url_scheme">com.ugurbilgin.poz</string>
+</resources>
