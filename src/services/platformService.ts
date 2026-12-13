@@ -98,13 +98,14 @@ export async function dataUrlToFile(dataUrl: string, filename: string): Promise<
 interface NativePhotoExport {
   requestAddPermission(): Promise<{ granted: boolean }>;
   save(options: { dataUrl: string; allowPrompt?: boolean }): Promise<void>;
-  share(options: { dataUrl: string; filename: string }): Promise<{ completed: boolean }>;
+  share(options: { dataUrl: string; filename: string }): Promise<{ completed?: boolean; opened?: boolean }>;
 }
 
 const photoExport = registerPlugin<NativePhotoExport>('PozPhotoExport');
 
 export function supportsDevicePhotoLibrary(): boolean {
-  return Capacitor.getPlatform() === 'ios';
+  return Capacitor.getPlatform() === 'ios' ||
+    (Capacitor.getPlatform() === 'android' && Capacitor.isPluginAvailable('PozPhotoExport'));
 }
 
 export async function requestDevicePhotoPermission(): Promise<boolean> {
@@ -120,7 +121,7 @@ export async function autoSaveShotToPhotos(enabled: boolean, dataUrl: string): P
   return true;
 }
 
-export type PhotoExportResult = 'saved' | 'shared' | 'downloaded' | 'cancelled';
+export type PhotoExportResult = 'saved' | 'shared' | 'downloaded' | 'cancelled' | 'share-opened';
 
 export async function exportPhoto(
   mode: 'download' | 'share',
@@ -128,13 +129,13 @@ export async function exportPhoto(
   filename: string
 ): Promise<PhotoExportResult> {
   if (!dataUrl.startsWith('data:image/')) throw new Error('Invalid image');
-  if (Capacitor.getPlatform() === 'ios') {
+  if (supportsDevicePhotoLibrary()) {
     if (mode === 'download') {
       await photoExport.save({ dataUrl });
       return 'saved';
     }
-    const { completed } = await photoExport.share({ dataUrl, filename });
-    return completed ? 'shared' : 'cancelled';
+    const { completed, opened } = await photoExport.share({ dataUrl, filename });
+    return opened ? 'share-opened' : completed ? 'shared' : 'cancelled';
   }
 
   if (mode === 'share' && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
