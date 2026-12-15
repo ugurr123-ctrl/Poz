@@ -55,6 +55,7 @@ workflows:
           p = Path('ios/App/App.xcodeproj/project.pbxproj')
           n = os.environ['PROJECT_BUILD_NUMBER']
           assert n.isdecimal() and int(n) > 0
+          n = str(max(7, int(n)))
           s, count = re.subn(r'CURRENT_PROJECT_VERSION = [^;]+;', f'CURRENT_PROJECT_VERSION = {n};', p.read_text())
           assert count == 2
           p.write_text(s)
