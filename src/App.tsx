@@ -144,6 +144,12 @@ export default function App() {
     setEntitlement(value);
   };
 
+  const restorePremiumFromSettings = async () => {
+    const result = await premiumBillingAdapter.restorePurchases();
+    if (result.entitlement) keepEntitlement(result.entitlement);
+    return result.status;
+  };
+
   // Keep the 5 default seeded collections synchronized with the active language unless user-renamed
   const localizedCollections = useMemo(() => {
     const defaults = t.references.defaultCollections;
@@ -625,6 +631,8 @@ export default function App() {
               settings={settings}
               onUpdateSettings={handleUpdateSettings}
               onOpenPremium={handleOpenPremiumDefault}
+              isPremiumActive={isPremiumActive}
+              onRestorePremium={restorePremiumFromSettings}
               onReplayOnboarding={handleReplayOnboarding}
               onClearLocalData={handleClearLocalData}
             />
@@ -684,6 +692,7 @@ export default function App() {
           t={t}
           language={settings.language}
           onEntitlement={keepEntitlement}
+          isPremiumActive={isPremiumActive}
           requestedFeature={requestedPremiumFeature}
           onClose={() => {
             setShowPremium(false);

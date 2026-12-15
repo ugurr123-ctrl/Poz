@@ -13,6 +13,7 @@ import { subscriptionCopy } from '../i18n/subscriptionCopy';
 
 interface PremiumScreenProps {
   language: string;
+  isPremiumActive: boolean;
   onEntitlement: (entitlement: Entitlement) => void;
   t: TranslationSchema;
   requestedFeature: PremiumFeatureKey | null;
@@ -22,6 +23,7 @@ interface PremiumScreenProps {
 export const PremiumScreen: React.FC<PremiumScreenProps> = ({
   t,
   language,
+  isPremiumActive,
   onEntitlement,
   requestedFeature,
   onClose,
@@ -38,6 +40,7 @@ export const PremiumScreen: React.FC<PremiumScreenProps> = ({
   const selected = plans.find(plan => plan.sku === selectedSku);
 
   useEffect(() => {
+    if (isPremiumActive) return;
     let live = true;
     setLoading(true);
     premiumBillingAdapter.fetchProducts().then(result => {
@@ -48,10 +51,10 @@ export const PremiumScreen: React.FC<PremiumScreenProps> = ({
     }).catch(() => { if (live) setPlans(STORE_PLANS); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [attempt]);
+  }, [attempt, isPremiumActive]);
 
   const runStoreAction = async (restore: boolean) => {
-    if (operation.current || (!restore && (!selected?.storeReady || loading))) return;
+    if (operation.current || (!restore && (isPremiumActive || !selected?.storeReady || loading))) return;
     operation.current = true;
     setBusy(true);
     setStatusMessage(null);
@@ -63,7 +66,7 @@ export const PremiumScreen: React.FC<PremiumScreenProps> = ({
       if (res.status === 'purchased' || res.status === 'restored') onClose();
       else if (res.status === 'pending') setStatusMessage(copy.pending);
       else if (res.status !== 'cancelled') setStatusMessage(restore && res.status === 'none_found'
-        ? t.premium.restoreNotice : copy.unavailable);
+        ? copy.noSubscription : copy.unavailable);
     } catch { setStatusMessage(copy.unavailable); }
     finally { operation.current = false; setBusy(false); }
   };
@@ -114,7 +117,9 @@ export const PremiumScreen: React.FC<PremiumScreenProps> = ({
         </section>
 
         {/* StoreKit / Google Play Billing Plan Selectors (Honest TBA pricing, no fake discounts) */}
-        <section className="grid grid-cols-2 gap-2.5">
+        {isPremiumActive ? (
+          <p role="status" className="border poz-hairline p-3 text-center text-sm text-[#F3F4F6]">{copy.active}</p>
+        ) : <section className="grid grid-cols-2 gap-2.5">
           {plans.map((plan) => {
             const active = selectedSku === plan.sku;
             return (
@@ -139,7 +144,7 @@ export const PremiumScreen: React.FC<PremiumScreenProps> = ({
               </button>
             );
           })}
-        </section>
+        </section>}
 
         {/* Premium Capabilities */}
         <section className="p-5 bg-[#101012] border poz-hairline-strong space-y-4">
@@ -160,8 +165,8 @@ export const PremiumScreen: React.FC<PremiumScreenProps> = ({
         </section>
 
         <section className="space-y-2 text-xs text-[#C9CDD3] leading-relaxed pb-2">
-          <p>{copy.archive}</p>
-          {!loading && !plans.some(plan => plan.storeReady) && <p role="status">
+          {!isPremiumActive && <p>{copy.archive}</p>}
+          {!isPremiumActive && !loading && !plans.some(plan => plan.storeReady) && <p role="status">
             {copy.unavailable} <button type="button" className="underline" onClick={() => setAttempt(value => value + 1)}>{t.common.retry}</button>
           </p>}
           {statusMessage && (
@@ -177,13 +182,16 @@ export const PremiumScreen: React.FC<PremiumScreenProps> = ({
         <div className="p-4 max-w-2xl mx-auto w-full space-y-2">
           <button
             type="button"
-            disabled={loading || busy || !selected?.storeReady}
-            onClick={() => void runStoreAction(false)}
+            disabled={busy || (!isPremiumActive && (loading || !selected?.storeReady))}
+            onClick={() => isPremiumActive
+              ? void premiumBillingAdapter.manage().catch(() => setStatusMessage(copy.unavailable))
+              : void runStoreAction(false)}
             className="w-full h-12 poz-metal-bg text-[#080809] text-xs font-semibold tracking-wide active:scale-[0.99] transition disabled:opacity-50"
           >
-            {loading ? t.common.loading : selected?.trialEligible ? copy.trial : t.premium.subscribeCta}
+            {isPremiumActive ? copy.manage : loading ? t.common.loading
+              : !selected?.storeReady ? copy.unavailable : selected.trialEligible ? copy.trial : copy.subscribe}
           </button>
-          {selected?.priceDisplay && (
+          {!isPremiumActive && selected?.priceDisplay && (
             <p className="text-center text-xs leading-relaxed text-[#C9CDD3]">
               {selected.trialEligible ? copy.after : copy.billing} {selected.priceDisplay} {selected.period === 'monthly' ? copy.monthly : copy.yearly}. {copy.renewal}
             </p>
@@ -197,7 +205,7 @@ export const PremiumScreen: React.FC<PremiumScreenProps> = ({
             {t.premium.restoreCta}
           </button>
           <div className="flex flex-wrap justify-center gap-4 text-[11px] text-[#C9CDD3]">
-            <button type="button" onClick={() => void premiumBillingAdapter.manage().catch(() => setStatusMessage(copy.unavailable))}>{copy.manage}</button>
+            {!isPremiumActive && <button type="button" onClick={() => void premiumBillingAdapter.manage().catch(() => setStatusMessage(copy.unavailable))}>{copy.manage}</button>}
             <a href="https://pozora-support.gleamingdaisy9.chatgpt.site/#privacy" target="_blank" rel="noreferrer">{copy.privacy}</a>
             <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noreferrer">{copy.terms}</a>
           </div>

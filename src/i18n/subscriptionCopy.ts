@@ -21,4 +21,15 @@ const copy: Record<string, typeof en> = {
   es: { trial: 'Iniciar prueba gratuita de 3 días', after: 'Tras los 3 días gratuitos, Apple cobra', billing: 'Apple cobra', monthly: 'al mes', yearly: 'al año', renewal: 'Se renueva automáticamente salvo cancelación. Gestiona el plan en tus suscripciones de Apple.', pending: 'Apple está procesando tu compra. El acceso se activa al confirmarse.', unavailable: 'El precio del App Store no está disponible ahora.', archive: 'Puedes ver y exportar tus fotos guardadas sin suscripción.', manage: 'Gestionar suscripción', privacy: 'Privacidad', terms: 'Condiciones' },
   it: { trial: 'Inizia la prova gratuita di 3 giorni', after: 'Dopo 3 giorni gratuiti, Apple addebita', billing: 'Apple addebita', monthly: 'al mese', yearly: 'all’anno', renewal: 'Rinnovo automatico salvo disdetta. Gestisci o annulla negli abbonamenti Apple.', pending: 'Apple sta elaborando l’acquisto. L’accesso si attiva dopo la conferma.', unavailable: 'Il prezzo App Store non è disponibile al momento.', archive: 'Puoi vedere ed esportare le foto salvate senza abbonamento.', manage: 'Gestisci abbonamento', privacy: 'Privacy', terms: 'Condizioni' },
 };
-export const subscriptionCopy = (language: string) => copy[language.split('-')[0]] ?? en;
+const actions: Record<string, { active: string; subscribe: string; noSubscription: string }> = {
+  en: { active: 'Premium active', subscribe: 'Subscribe', noSubscription: 'No active subscription found.' },
+  tr: { active: 'Premium aktif', subscribe: 'Abone Ol', noSubscription: 'Aktif abonelik bulunamadı.' },
+  de: { active: 'Premium aktiv', subscribe: 'Abonnieren', noSubscription: 'Kein aktives Abonnement gefunden.' },
+  fr: { active: 'Premium actif', subscribe: 'S’abonner', noSubscription: 'Aucun abonnement actif trouvé.' },
+  es: { active: 'Premium activo', subscribe: 'Suscribirse', noSubscription: 'No se encontró ninguna suscripción activa.' },
+  it: { active: 'Premium attivo', subscribe: 'Abbonati', noSubscription: 'Nessun abbonamento attivo trovato.' },
+};
+export const subscriptionCopy = (language: string) => {
+  const locale = language.split('-')[0];
+  return { ...(copy[locale] ?? en), ...(actions[locale] ?? actions.en) };
+};

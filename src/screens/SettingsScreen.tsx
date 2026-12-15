@@ -4,12 +4,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Bell, BellRing, Camera, ChevronRight, Clock, Send, Trash2, X } from 'lucide-react';
 import { AppSettings, AspectRatio, CameraQuality } from '../types';
 import { LANGUAGE_OPTIONS, TranslationSchema } from '../i18n/translations';
+import { subscriptionCopy } from '../i18n/subscriptionCopy';
 import { SYSTEM_COPY } from '../i18n/systemTranslations';
 import { PozLogo } from '../components/PozLogo';
 import { PWAInstallCard } from '../components/PWAInstallCard';
 import { usePWAInstall } from '../hooks/usePWAInstall';
-import { restoreStorePurchases, supportsDevicePhotoLibrary } from '../services/platformService';
-import { PREMIUM_PAYWALL_ENABLED } from '../services/premiumService';
+import { supportsDevicePhotoLibrary } from '../services/platformService';
+import { PREMIUM_PAYWALL_ENABLED, type PurchaseResult } from '../services/premiumService';
 import {
   getNotificationPermission,
   NotificationPermissionState,
@@ -30,6 +31,8 @@ interface SettingsScreenProps {
   settings: AppSettings;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onOpenPremium: () => void;
+  isPremiumActive: boolean;
+  onRestorePremium: () => Promise<PurchaseResult['status']>;
   onReplayOnboarding: () => void;
   onClearLocalData: () => Promise<void>;
 }
@@ -42,6 +45,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = React.memo(
     settings,
     onUpdateSettings,
     onOpenPremium,
+    isPremiumActive,
+    onRestorePremium,
     onReplayOnboarding,
     onClearLocalData,
   }) => {
@@ -52,6 +57,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = React.memo(
       getNotificationPermission()
     );
     const [camPermission, setCamPermission] = useState<CameraPermissionState>('unknown');
+    const [restoring, setRestoring] = useState(false);
+    const billingCopy = subscriptionCopy(settings.language);
     const [requestingCam, setRequestingCam] = useState(false);
     const cameraRequest = useRef<AbortController | null>(null);
     useEffect(() => () => cameraRequest.current?.abort(), []);
@@ -563,16 +570,27 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = React.memo(
                   <div>
                     <div className="text-sm font-semibold poz-metal-text">{t.settings.premium}</div>
                     <div className="text-xs text-[#858991] mt-0.5">
-                      {t.premium.statusStandard}
+                      {isPremiumActive ? billingCopy.active : t.premium.statusStandard}
                     </div>
                   </div>
                   <ChevronRight className="w-4 h-4 text-[#C9CDD3]" />
                 </button>
                 <button
                   type="button"
+                  disabled={restoring}
                   onClick={async () => {
-                    await restoreStorePurchases();
-                    showToast(t.premium.restoreNotice);
+                    if (restoring) return;
+                    setRestoring(true);
+                    try {
+                      const status = await onRestorePremium();
+                      showToast(status === 'restored' ? billingCopy.active
+                        : status === 'none_found' ? billingCopy.noSubscription
+                        : billingCopy.unavailable);
+                    } catch {
+                      showToast(billingCopy.unavailable);
+                    } finally {
+                      setRestoring(false);
+                    }
                   }}
                   className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#18191D] transition"
                 >
