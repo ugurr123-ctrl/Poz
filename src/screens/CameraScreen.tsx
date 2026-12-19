@@ -1332,6 +1332,8 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
                   <button
                     type="button"
                     onClick={handleTogglePoseAssistant}
+                    aria-label={t.camera.poseAssistant}
+                    aria-pressed={poseAssistantOn}
                     className={`h-9 px-2.5 flex items-center gap-1.5 text-[11px] font-medium border transition ${
                       poseAssistantOn
                         ? 'bg-[#E1E3E7] text-[#080809] border-white'
@@ -1346,6 +1348,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
                     type="button"
                     onClick={handleToggleAutoCapture}
                     title={t.camera.autoCapture}
+                    aria-pressed={autoCaptureOn}
                     className={`relative w-9 h-9 flex items-center justify-center border transition ${
                       autoCaptureOn
                         ? 'bg-[#E1E3E7] text-[#080809] border-white'
@@ -1361,6 +1364,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
                     type="button"
                     onClick={handleToggleVoice}
                     title={t.camera.soloVoice}
+                    aria-pressed={voiceModeOn}
                     className={`relative w-9 h-9 flex items-center justify-center border transition ${
                       voiceModeOn
                         ? 'bg-[#E1E3E7] text-[#080809] border-white'
@@ -1401,12 +1405,12 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-[#F3F4F6] mt-1 truncate">
+                  <p className="text-xs text-[#F3F4F6] mt-1" role="status">
                     {analyzingRef
                       ? t.camera.analyzingRef
-                      : poseMatch
+                      : poseNotice ?? (poseMatch
                         ? t.camera.guidance[poseMatch.guidanceKey]
-                        : t.camera.modelLoading}
+                        : t.camera.modelLoading)}
                   </p>
                 </div>
 

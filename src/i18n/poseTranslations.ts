@@ -1,4 +1,5 @@
 import { DiscoverPose, ExclusivePoseCollection, Language } from '../types';
+import { NEW_POSE_COPY } from './newPoseCopy';
 
 interface LocalizedPoseCopy {
   title: string;
@@ -900,7 +901,7 @@ export function getPoseCopy(pose: DiscoverPose, language: Language): LocalizedPo
     };
   }
   return (
-    POSE_COPY[language]?.[pose.id] ?? {
+    NEW_POSE_COPY[language]?.[pose.id] ?? POSE_COPY[language]?.[pose.id] ?? {
       title: pose.titleEn,
       subtitle: pose.subtitleEn,
       focalNote: pose.focalNoteEn,
