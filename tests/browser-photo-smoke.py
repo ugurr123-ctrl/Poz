@@ -22,7 +22,7 @@ with sync_playwright() as p:
   page.get_by_role('button',name='Albums',exact=True).click()
   page.locator('main article img:visible').first.click()
   with page.expect_download() as e:
-    page.get_by_role('button',name='Save to Device').click()
+    page.get_by_role('button',name='Save to Photos').click()
   assert e.value.suggested_filename=='Pozora_test-a.jpg'
   expect(page.get_by_role('status')).to_have_text('Download started.')
   page.get_by_role('button',name='Edit',exact=True).click()
@@ -35,8 +35,11 @@ with sync_playwright() as p:
 
   c=browser.new_context(viewport={'width':390,'height':844})
   c.add_init_script("""window.webkit={messageHandlers:{bridge:{}}}; window.__exports=[];
-    window.Capacitor={PluginHeaders:[{name:'PozPhotoExport',methods:[{name:'save',rtype:'promise'},{name:'share',rtype:'promise'}]}],
-    nativePromise:async(p,m,data)=>{ __exports.push({p,m,valid:data.dataUrl.startsWith('data:image/jpeg;base64,')});
+    window.Capacitor={PluginHeaders:[{name:'PozPhotoExport',methods:[{name:'save',rtype:'promise'},{name:'share',rtype:'promise'}]},
+      {name:'PozStoreKit',methods:[{name:'getCurrentEntitlement',rtype:'promise'}]}],
+    nativeCallback:()=>0,
+    nativePromise:async(p,m,data)=>{ if(p==='PozStoreKit') return {isPremium:true,expiresAt:Date.now()+36e5};
+      __exports.push({p,m,valid:data.dataUrl.startsWith('data:image/jpeg;base64,')});
       if (window.__deny) throw Object.assign(new Error('Denied'), {code:'PHOTO_PERMISSION'});
       return {completed:false};}};""")
   page=c.new_page()
@@ -46,10 +49,10 @@ with sync_playwright() as p:
   page.get_by_role('button',name='Albums',exact=True).click()
   page.locator('main article img:visible').first.click()
   page.evaluate('window.__deny=true')
-  page.get_by_role('button',name='Save to Device').click()
+  page.get_by_role('button',name='Save to Photos').click()
   expect(page.get_by_role('status')).to_have_text('To save the photo, allow Pozora to add photos in Settings.')
   page.evaluate('window.__deny=false')
-  page.get_by_role('button',name='Save to Device').click()
+  page.get_by_role('button',name='Save to Photos').click()
   expect(page.get_by_role('status')).to_have_text('Saved to Photos.')
   page.get_by_role('button',name='Share',exact=True).click()
   expect(page.get_by_role('status')).to_have_count(0)

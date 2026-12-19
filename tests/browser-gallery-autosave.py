@@ -13,8 +13,11 @@ with sync_playwright() as p:
       window.galleryEvents=[];
       window.photosPermitted=false;
       window.Capacitor={
-        PluginHeaders:[{name:'PozPhotoExport',methods:['requestAddPermission','save','share'].map(name=>({name,rtype:'promise'}))}],
+        PluginHeaders:[{name:'PozPhotoExport',methods:['requestAddPermission','save','share'].map(name=>({name,rtype:'promise'}))},
+          {name:'PozStoreKit',methods:[{name:'getCurrentEntitlement',rtype:'promise'}]}],
+        nativeCallback:()=>0,
         async nativePromise(_plugin, method, payload) {
+          if (_plugin==='PozStoreKit') return {isPremium:true,expiresAt:Date.now()+36e5};
           galleryEvents.push({method, prompt:payload?.allowPrompt, jpeg:payload?.dataUrl?.startsWith('data:image/jpeg;base64,')});
           if (method==='requestAddPermission') return {granted:photosPermitted};
           if (!photosPermitted) throw Object.assign(new Error('Denied'),{code:'PHOTO_PERMISSION'});
