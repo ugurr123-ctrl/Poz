@@ -101,6 +101,7 @@ export default function App() {
 
   const t = translations[settings.language] ?? translations.en;
   const [entitlement, setEntitlement] = useState<Entitlement | null>(null);
+  const [entitlementChecked, setEntitlementChecked] = useState(false);
   const entitlementRevision = useRef(0);
   const [entitlementClock, setEntitlementClock] = useState(Date.now);
   const isPremiumActive = !PREMIUM_PAYWALL_ENABLED || hasActiveEntitlement(entitlement, entitlementClock);
@@ -114,18 +115,24 @@ export default function App() {
       const version = ++entitlementRevision.current;
       void premiumBillingAdapter.getEntitlement().then(value => {
         if (live && version === entitlementRevision.current) setEntitlement(value);
-      }).catch(() => {});
+      }).catch(() => {}).finally(() => {
+        if (live && version === entitlementRevision.current) setEntitlementChecked(true);
+      });
     };
     const listener = premiumBillingAdapter.listen(value => {
       if (!live) return;
       ++entitlementRevision.current;
       setEntitlementClock(Date.now());
       setEntitlement(value);
+      setEntitlementChecked(true);
     });
+    // If the store takes a while, let the user reach Restore Purchases.
+    const timeout = window.setTimeout(() => setEntitlementChecked(true), 4000);
     refresh();
     document.addEventListener('visibilitychange', refresh);
     return () => {
       live = false;
+      window.clearTimeout(timeout);
       document.removeEventListener('visibilitychange', refresh);
       void listener.then(handle => handle.remove()).catch(() => {});
     };
@@ -526,6 +533,25 @@ export default function App() {
 
   const sysCopy = SYSTEM_COPY[settings.language] ?? SYSTEM_COPY.en;
 
+  // Gate the native iOS app itself, including restored tabs and notification
+  // deep links. A tap, pending purchase, or local preference never grants access.
+  if (hydrated && !showSplash && PREMIUM_PAYWALL_ENABLED && !isPremiumActive) {
+    if (!entitlementChecked) return (
+      <main className="min-h-[100dvh] grid place-items-center bg-[#080809] text-[#C9CDD3]">
+        <p role="status">{t.common.loading}</p>
+      </main>
+    );
+    return (
+      <PremiumScreen
+        t={t}
+        language={settings.language}
+        isPremiumActive={false}
+        onEntitlement={keepEntitlement}
+        requestedFeature={null}
+      />
+    );
+  }
+
   return (
     <div className="min-h-[100dvh] w-full bg-[#080809] text-[#F3F4F6] relative">
       {/* Subtle Monochrome Offline Banner */}
@@ -568,7 +594,7 @@ export default function App() {
       )}
 
       {/* Primary App Screens */}
-      {hydrated && settings.onboardingCompleted && (
+      {hydrated && !showSplash && settings.onboardingCompleted && (
         <>
           {/* Keep Discover mounted (hidden off-tab) to preserve scroll position & 60fps instant tab switching */}
           <div className={activeTab === 'discover' ? 'block' : 'hidden'}>

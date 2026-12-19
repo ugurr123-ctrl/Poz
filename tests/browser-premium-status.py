@@ -12,6 +12,7 @@ with sync_playwright() as playwright:
     context.add_init_script("""window.webkit = {messageHandlers:{bridge:{}}};
       window.storeCalls = [];
       window.testEntitlement = {isPremium:false};
+      window.trialEligible = localStorage.getItem('trialEligible') !== 'false';
       const active = () => ({isPremium:true, expiresAt:Date.now()+36e5});
       window.Capacitor = {
         PluginHeaders:[{name:'PozStoreKit', methods:
@@ -21,11 +22,13 @@ with sync_playwright() as playwright:
         async nativePromise(_plugin, method) {
           storeCalls.push(method);
           if (method === 'getProducts') return {products:[
-            {sku:'app.poz.camera.premium.monthly',priceDisplay:'$3.99',trialEligible:false},
-            {sku:'app.poz.camera.premium.yearly',priceDisplay:'$14.99',trialEligible:false}
+            {sku:'app.poz.camera.premium.monthly',priceDisplay:'$3.99',trialEligible:trialEligible},
+            {sku:'app.poz.camera.premium.yearly',priceDisplay:'$14.99',trialEligible:trialEligible}
           ]};
           if (method === 'getCurrentEntitlement') return testEntitlement;
           if (method === 'purchase') {
+            if (!window.purchaseOutcome) return {status:'cancelled'};
+            if (window.purchaseOutcome === 'pending') return {status:'pending'};
             window.testEntitlement = active();
             return {status:'purchased', entitlement:testEntitlement};
           }
@@ -40,30 +43,46 @@ with sync_playwright() as playwright:
       };""")
     page = context.new_page()
     page.goto(BASE + "/?tab=settings")
+    trial = page.get_by_role("button", name="Start 3-day free trial", exact=True)
+    expect(trial).to_be_enabled()
+    expect(page.get_by_role("button", name="Skip", exact=True)).to_have_count(0)
     page.evaluate("""async () => {
       const db=await import('/src/storage/db.ts');
       await db.saveSettings({...db.DEFAULT_SETTINGS,language:'en',onboardingCompleted:true});
     }""")
     page.reload()
-    standard = page.get_by_role("button", name="Pozora Premium Standard Plan", exact=True)
     active_settings = page.get_by_role("button", name="Pozora Premium Premium active", exact=True)
-    expect(standard).to_be_visible()
+    page.set_viewport_size({"width": 320, "height": 568})
+    expect(trial).to_be_enabled()
+    expect(page.get_by_role("button", name="Back", exact=True)).to_have_count(0)
+    expect(active_settings).to_have_count(0)
+    expect(page.get_by_text("After the 3-day trial, Apple charges $14.99 per year.", exact=False)).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
+    trial.click()
+    expect(trial).to_be_enabled()
+    expect(active_settings).to_have_count(0)
+    page.evaluate("window.purchaseOutcome='pending'")
+    trial.click()
+    expect(page.get_by_text("Apple is still processing your purchase.", exact=False)).to_be_visible()
+    expect(active_settings).to_have_count(0)
     page.get_by_role("button", name="Restore Purchases", exact=True).click()
     expect(page.get_by_text("No active subscription found.", exact=True)).to_be_visible()
-    standard.click()
-    subscribe = page.get_by_role("button", name="Subscribe", exact=True)
-    expect(subscribe).to_be_enabled()
-    subscribe.click()
+    page.evaluate("window.purchaseOutcome='success'")
+    trial.click()
     expect(active_settings).to_be_visible()
     active_settings.click()
     expect(page.get_by_text("Premium active", exact=True).last).to_be_visible()
-    expect(subscribe).to_have_count(0)
+    expect(trial).to_have_count(0)
     page.get_by_role("button", name="Manage subscription", exact=True).click()
-    assert page.evaluate("storeCalls.filter(x=>x==='purchase').length") == 1
+    assert page.evaluate("storeCalls.filter(x=>x==='purchase').length") == 3
     assert page.evaluate("storeCalls.includes('openSubscriptionManagement')")
+    page.evaluate("localStorage.setItem('trialEligible','false')")
     page.reload()
-    expect(standard).to_be_visible()
+    subscribe = page.get_by_role("button", name="Subscribe", exact=True)
+    expect(subscribe).to_be_enabled()
+    expect(trial).to_have_count(0)
+    expect(page.get_by_text("Apple charges $14.99 per year.", exact=False)).to_be_visible()
     page.evaluate("window.restoreActive=true")
     page.get_by_role("button", name="Restore Purchases", exact=True).click()
     expect(active_settings).to_be_visible()
-    print("Passed: Standard → purchase → Premium, manage without re-purchase, and restore → Premium.")
+    print("Passed: iOS entry gate, real price disclosure, cancellation/pending blocked, purchase, manage, ineligible and restore.")

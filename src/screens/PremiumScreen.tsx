@@ -17,7 +17,8 @@ interface PremiumScreenProps {
   onEntitlement: (entitlement: Entitlement) => void;
   t: TranslationSchema;
   requestedFeature: PremiumFeatureKey | null;
-  onClose: () => void;
+  /** Omitted when the screen is the native iOS entry point. */
+  onClose?: () => void;
 }
 
 export const PremiumScreen: React.FC<PremiumScreenProps> = ({
@@ -63,7 +64,7 @@ export const PremiumScreen: React.FC<PremiumScreenProps> = ({
         ? await premiumBillingAdapter.restorePurchases()
         : await premiumBillingAdapter.purchasePlan(selectedSku);
       if (res.entitlement) onEntitlement(res.entitlement);
-      if (res.status === 'purchased' || res.status === 'restored') onClose();
+      if (res.status === 'purchased' || res.status === 'restored') onClose?.();
       else if (res.status === 'pending') setStatusMessage(copy.pending);
       else if (res.status !== 'cancelled') setStatusMessage(restore && res.status === 'none_found'
         ? copy.noSubscription : copy.unavailable);
@@ -75,14 +76,14 @@ export const PremiumScreen: React.FC<PremiumScreenProps> = ({
     <div className="fixed inset-0 z-50 bg-[#080809] text-[#F3F4F6] flex flex-col overflow-hidden">
       <header className="pt-safe border-b poz-hairline bg-[#080809]">
         <div className="h-14 px-3 max-w-2xl mx-auto w-full flex items-center justify-between">
-          <button
+          {onClose ? <button
             type="button"
             onClick={onClose}
             className="w-11 h-11 flex items-center justify-center text-[#C9CDD3] hover:text-white"
             aria-label={t.common.back}
           >
             <ChevronLeft className="w-5 h-5" />
-          </button>
+          </button> : <div className="w-11" />}
           <span className="font-mono text-xs tracking-[0.2em] uppercase text-[#C9CDD3]">
             {t.premium.title}
           </span>
@@ -165,7 +166,7 @@ export const PremiumScreen: React.FC<PremiumScreenProps> = ({
         </section>
 
         <section className="space-y-2 text-xs text-[#C9CDD3] leading-relaxed pb-2">
-          {!isPremiumActive && <p>{copy.archive}</p>}
+          {!isPremiumActive && onClose && <p>{copy.archive}</p>}
           {!isPremiumActive && !loading && !plans.some(plan => plan.storeReady) && <p role="status">
             {copy.unavailable} <button type="button" className="underline" onClick={() => setAttempt(value => value + 1)}>{t.common.retry}</button>
           </p>}
