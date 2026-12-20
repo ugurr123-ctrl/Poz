@@ -19,7 +19,7 @@ workflows:
       - build/ios/Build/Products/Debug-iphonesimulator/App.app
 
   pozora-ios-internal:
-    name: Pozora signed iOS archive (no upload)
+    name: Pozora iOS - build and upload to Apple
     instance_type: mac_mini_m2
     max_build_duration: 30
     integrations:
@@ -73,3 +73,8 @@ workflows:
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false
