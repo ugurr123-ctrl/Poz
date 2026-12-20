@@ -11,7 +11,7 @@ with sync_playwright() as playwright:
     context = browser.new_context(viewport={"width": 390, "height": 844}, locale="en-US")
     context.add_init_script("""window.webkit = {messageHandlers:{bridge:{}}};
       window.storeCalls = [];
-      window.testEntitlement = {isPremium:false};
+      window.testEntitlement = localStorage.getItem('returningSubscriber') === 'true' ? {isPremium:true,expiresAt:Date.now()+36e5} : {isPremium:false};
       window.trialEligible = localStorage.getItem('trialEligible') !== 'false';
       const active = () => ({isPremium:true, expiresAt:Date.now()+36e5});
       window.Capacitor = {
@@ -44,12 +44,18 @@ with sync_playwright() as playwright:
     page = context.new_page()
     page.goto(BASE + "/?tab=settings")
     trial = page.get_by_role("button", name="Start 3-day free trial", exact=True)
-    expect(trial).to_be_enabled()
+    expect(page.get_by_role("heading", name="Choose a pose you love.")).to_be_visible()
     expect(page.get_by_role("button", name="Skip", exact=True)).to_have_count(0)
-    page.evaluate("""async () => {
-      const db=await import('/src/storage/db.ts');
-      await db.saveSettings({...db.DEFAULT_SETTINGS,language:'en',onboardingCompleted:true});
-    }""")
+    expect(trial).to_have_count(0)
+    assert not page.evaluate("storeCalls.includes('getProducts')")
+    page.get_by_role("button", name="Continue", exact=True).click()
+    expect(page.get_by_role("heading", name="Align the ghost overlay.")).to_be_visible()
+    page.get_by_role("button", name="Continue", exact=True).click()
+    expect(page.get_by_role("heading", name="Capture your vision.")).to_be_visible()
+    page.get_by_role("button", name="See Premium Plans", exact=True).click()
+    expect(trial).to_be_enabled()
+    await_completed = """async () => (await (await import('/src/storage/db.ts')).loadSettings()).onboardingCompleted"""
+    page.wait_for_function(await_completed)
     page.reload()
     active_settings = page.get_by_role("button", name="Pozora Premium Premium active", exact=True)
     page.set_viewport_size({"width": 320, "height": 568})
@@ -85,4 +91,14 @@ with sync_playwright() as playwright:
     page.evaluate("window.restoreActive=true")
     page.get_by_role("button", name="Restore Purchases", exact=True).click()
     expect(active_settings).to_be_visible()
+    fresh = context.new_page()
+    fresh.goto(BASE + "/?tab=settings")
+    fresh.evaluate("""async () => {
+      localStorage.setItem('returningSubscriber','true');
+      const db=await import('/src/storage/db.ts');
+      await db.saveSettings({...db.DEFAULT_SETTINGS,language:'en',onboardingCompleted:false});
+    }""")
+    fresh.reload()
+    expect(fresh.get_by_role("button", name="Pozora Premium Premium active", exact=True)).to_be_visible()
+    expect(fresh.get_by_role("heading", name="Choose a pose you love.")).to_have_count(0)
     print("Passed: iOS entry gate, real price disclosure, cancellation/pending blocked, purchase, manage, ineligible and restore.")

@@ -1,3 +1,4 @@
+import { SCENIC_COLLECTIONS, SCENIC_POSES } from './scenicPoses';
 import { DiscoverCategoryId, DiscoverPose, ExclusivePoseCollection } from '../types';
 
 export const DISCOVER_CATEGORIES: DiscoverCategoryId[] = [
@@ -69,6 +70,7 @@ export const ONBOARDING_IMAGES = {
 };
 
 export const EXCLUSIVE_POSE_COLLECTIONS: ExclusivePoseCollection[] = [
+  ...SCENIC_COLLECTIONS,
   {
     slug: 'editorial-street',
     titleTr: 'Editoryal Sokak Serisi',
@@ -212,6 +214,7 @@ export const EXCLUSIVE_POSE_COLLECTIONS: ExclusivePoseCollection[] = [
 ];
 
 export const DISCOVER_POSES: DiscoverPose[] = [
+  ...SCENIC_POSES,
   {
     id: 'pose-street-arch',
     titleTr: 'Kemer Altı Yürüyüş',

@@ -381,11 +381,11 @@ export const translations: Record<Language, TranslationSchema> = {
     },
     onboarding: {
       step1Title: 'Beğendiğin pozu seç.',
-      step1Desc: 'İlham aldığın herhangi bir fotoğrafı galerinden yükle.',
+      step1Desc: 'Hazır bir poz seç veya galerinden kendi referans fotoğrafını ekle.',
       step2Title: 'Hayalet görüntüyü hizala.',
       step2Desc: 'Referans fotoğrafı canlı kameranın üzerinde gör ve kadrajını ayarla.',
       step3Title: 'Hayalindeki kareyi yakala.',
-      step3Desc: 'Doğru poz, doğru açı ve estetik fotoğraflar.',
+      step3Desc: 'Fotoğrafı çek ve kaydet. Rehber çizgileri son fotoğrafta görünmez.',
     },
     discover: {
       title: 'İlhamını bul.',
@@ -757,11 +757,11 @@ export const translations: Record<Language, TranslationSchema> = {
     },
     onboarding: {
       step1Title: 'Choose a pose you love.',
-      step1Desc: 'Import any reference photo that inspires you straight from your gallery.',
+      step1Desc: 'Pick a pose from the library or add a reference from your photo gallery.',
       step2Title: 'Align the ghost overlay.',
       step2Desc: 'See your reference translucently over the live camera and refine your frame.',
       step3Title: 'Capture your vision.',
-      step3Desc: 'Effortless posture, precise angles, and timeless photographs.',
+      step3Desc: 'Take your photo and save it. The guide stays out of the finished image.',
     },
     discover: {
       title: 'Find your frame.',

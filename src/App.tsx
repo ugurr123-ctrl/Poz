@@ -80,6 +80,7 @@ export default function App() {
   const [storageLoadError, setStorageLoadError] = useState(false);
   const [storageAttempt, setStorageAttempt] = useState(0);
   const [showSplash, setShowSplash] = useState(true);
+  const [replayOnboarding, setReplayOnboarding] = useState(false);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [activeTab, setActiveTab] = useState<AppTab>(() => resolveInitialTab());
   const [previousTab, setPreviousTab] = useState<AppTab>('discover');
@@ -256,7 +257,8 @@ export default function App() {
   // Prevent background page scroll while full-screen Camera or modals are active
   const fullScreenLock =
     showSplash ||
-    !settings.onboardingCompleted ||
+    replayOnboarding ||
+    (!settings.onboardingCompleted && (!PREMIUM_PAYWALL_ENABLED || !isPremiumActive)) ||
     activeTab === 'camera' ||
     Boolean(editingPhoto) ||
     Boolean(comparingPhoto) ||
@@ -497,10 +499,7 @@ export default function App() {
 
   const handleOpenPremiumDefault = useCallback(() => openPremiumModal(null), [openPremiumModal]);
 
-  const handleReplayOnboarding = useCallback(
-    () => handleUpdateSettings({ onboardingCompleted: false }),
-    [handleUpdateSettings]
-  );
+  const handleReplayOnboarding = useCallback(() => setReplayOnboarding(true), []);
 
   const handleToggleAlbumMetadata = useCallback(() => {
     setSettings((prev) => {
@@ -525,7 +524,8 @@ export default function App() {
     isPremiumActive &&
     hydrated &&
     !showSplash &&
-    settings.onboardingCompleted &&
+    !replayOnboarding &&
+    (settings.onboardingCompleted || (PREMIUM_PAYWALL_ENABLED && isPremiumActive)) &&
     activeTab === 'camera' &&
     !editingPhoto &&
     !comparingPhoto &&
@@ -533,14 +533,32 @@ export default function App() {
 
   const sysCopy = SYSTEM_COPY[settings.language] ?? SYSTEM_COPY.en;
 
-  // Gate the native iOS app itself, including restored tabs and notification
-  // deep links. A tap, pending purchase, or local preference never grants access.
-  if (hydrated && !showSplash && PREMIUM_PAYWALL_ENABLED && !isPremiumActive) {
-    if (!entitlementChecked) return (
+  const launchReady = hydrated && !showSplash;
+  const requiresPremium = PREMIUM_PAYWALL_ENABLED && !isPremiumActive;
+
+  if (launchReady && requiresPremium && !entitlementChecked) return (
       <main className="min-h-[100dvh] grid place-items-center bg-[#080809] text-[#C9CDD3]">
         <p role="status">{t.common.loading}</p>
       </main>
     );
+  if (launchReady && (replayOnboarding ||
+    (!settings.onboardingCompleted && (!PREMIUM_PAYWALL_ENABLED || requiresPremium)))) {
+    return (
+      <OnboardingScreen
+        t={t}
+        language={settings.language}
+        onChangeLanguage={handleLanguageChange}
+        continuesToPremium={requiresPremium}
+        onComplete={() => {
+          setReplayOnboarding(false);
+          handleUpdateSettings({ onboardingCompleted: true });
+        }}
+      />
+    );
+  }
+
+  // A pending purchase, cancelled dialog, or local tutorial preference never grants access.
+  if (launchReady && requiresPremium) {
     return (
       <PremiumScreen
         t={t}
@@ -583,18 +601,8 @@ export default function App() {
         </main>
       )}
 
-      {/* First-Time Onboarding */}
-      {hydrated && !showSplash && !settings.onboardingCompleted && (
-        <OnboardingScreen
-          t={t}
-          language={settings.language}
-          onChangeLanguage={handleLanguageChange}
-          onComplete={() => handleUpdateSettings({ onboardingCompleted: true })}
-        />
-      )}
-
       {/* Primary App Screens */}
-      {hydrated && !showSplash && settings.onboardingCompleted && (
+      {launchReady && (
         <>
           {/* Keep Discover mounted (hidden off-tab) to preserve scroll position & 60fps instant tab switching */}
           <div className={activeTab === 'discover' ? 'block' : 'hidden'}>

@@ -19,7 +19,7 @@ workflows:
       - build/ios/Build/Products/Debug-iphonesimulator/App.app
 
   pozora-ios-internal:
-    name: Pozora signed iOS upload (manual review)
+    name: Pozora signed iOS archive (no upload)
     instance_type: mac_mini_m2
     max_build_duration: 30
     integrations:
@@ -48,7 +48,7 @@ workflows:
           p = Path('ios/App/App.xcodeproj/project.pbxproj')
           n = os.environ['PROJECT_BUILD_NUMBER']
           assert n.isdecimal() and int(n) > 0
-          n = str(max(7, int(n)))
+          n = str(max(9, int(n)))
           s, count = re.subn(r'CURRENT_PROJECT_VERSION = [^;]+;', f'CURRENT_PROJECT_VERSION = {n};', p.read_text())
           assert count == 2
           p.write_text(s)
@@ -73,8 +73,3 @@ workflows:
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
-    publishing:
-      app_store_connect:
-        auth: integration
-        submit_to_testflight: false
-        submit_to_app_store: false

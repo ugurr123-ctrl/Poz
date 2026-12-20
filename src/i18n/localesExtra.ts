@@ -50,11 +50,11 @@ export const EXTRA_TRANSLATIONS: Record<'de' | 'fr' | 'es' | 'it', TranslationSc
     },
     onboarding: {
       step1Title: 'Wähle eine Pose, die dich inspiriert.',
-      step1Desc: 'Importiere jedes Referenzfoto direkt aus deiner Galerie.',
+      step1Desc: 'Wähle eine Pose aus dem Katalog oder ein Referenzfoto aus deiner Galerie.',
       step2Title: 'Richte die Geisterebene aus.',
       step2Desc: 'Sieh deine Vorlage transparent über der Live-Kamera und justiere den Ausschnitt.',
       step3Title: 'Fang deine Vision ein.',
-      step3Desc: 'Präzise Haltung, perfekte Winkel und zeitlose Aufnahmen.',
+      step3Desc: 'Mach ein Foto und speichere es. Die Hilfslinien erscheinen nicht im fertigen Bild.',
     },
     discover: {
       title: 'Finde deinen Bildausschnitt.',
@@ -425,11 +425,11 @@ export const EXTRA_TRANSLATIONS: Record<'de' | 'fr' | 'es' | 'it', TranslationSc
     },
     onboarding: {
       step1Title: 'Choisissez une pose inspirante.',
-      step1Desc: 'Importez n’importe quelle photo de référence depuis votre galerie.',
+      step1Desc: 'Choisissez une pose dans le catalogue ou ajoutez une photo de référence depuis votre galerie.',
       step2Title: 'Alignez le calque fantôme.',
       step2Desc: 'Affichez votre modèle en transparence sur la caméra et ajustez le cadre.',
       step3Title: 'Capturez votre vision.',
-      step3Desc: 'Posture naturelle, angles précis et clichés intemporels.',
+      step3Desc: 'Prenez et enregistrez la photo. Les repères ne figurent pas sur l’image finale.',
     },
     discover: {
       title: 'Trouvez votre cadre.',
@@ -800,11 +800,11 @@ export const EXTRA_TRANSLATIONS: Record<'de' | 'fr' | 'es' | 'it', TranslationSc
     },
     onboarding: {
       step1Title: 'Elige una pose que te inspire.',
-      step1Desc: 'Importa cualquier foto de referencia directamente desde tu galería.',
+      step1Desc: 'Elige una pose del catálogo o añade una foto de referencia de tu galería.',
       step2Title: 'Alinea la capa fantasma.',
       step2Desc: 'Visualiza tu referencia semitransparente sobre la cámara y ajusta el encuadre.',
       step3Title: 'Captura tu visión.',
-      step3Desc: 'Postura natural, ángulos precisos y fotografías atemporales.',
+      step3Desc: 'Haz la foto y guárdala. Las guías no aparecen en la imagen final.',
     },
     discover: {
       title: 'Encuentra tu encuadre.',
@@ -1175,11 +1175,11 @@ export const EXTRA_TRANSLATIONS: Record<'de' | 'fr' | 'es' | 'it', TranslationSc
     },
     onboarding: {
       step1Title: 'Scegli una posa che ami.',
-      step1Desc: 'Importa qualsiasi foto di riferimento direttamente dalla tua galleria.',
+      step1Desc: 'Scegli una posa dal catalogo o aggiungi una foto di riferimento dalla galleria.',
       step2Title: 'Allinea il livello fantasma.',
       step2Desc: 'Osserva il riferimento traslucido sopra la fotocamera live e regola l’inquadratura.',
       step3Title: 'Cattura la tua visione.',
-      step3Desc: 'Postura naturale, angolazioni precise e scatti senza tempo.',
+      step3Desc: 'Scatta e salva la foto. Le guide non compaiono nell’immagine finale.',
     },
     discover: {
       title: 'Trova la tua inquadratura.',

@@ -1,3 +1,4 @@
+import { getScenicCollectionCopy, getScenicPoseCopy } from '../assets/scenicPoses';
 import { DiscoverPose, ExclusivePoseCollection, Language } from '../types';
 import { NEW_POSE_COPY } from './newPoseCopy';
 
@@ -886,6 +887,8 @@ const POSE_COPY: Record<'de' | 'fr' | 'es' | 'it', Record<string, LocalizedPoseC
 };
 
 export function getPoseCopy(pose: DiscoverPose, language: Language): LocalizedPoseCopy {
+  const scenic = getScenicPoseCopy(pose.id, language);
+  if (scenic) return scenic;
   if (language === 'tr') {
     return {
       title: pose.titleTr,
@@ -913,6 +916,8 @@ export function getCollectionCopy(
   col: ExclusivePoseCollection,
   language: Language
 ): LocalizedCollectionCopy {
+  const scenic = getScenicCollectionCopy(col.slug, language);
+  if (scenic) return scenic;
   if (language === 'tr') {
     return { title: col.titleTr, subtitle: col.subtitleTr };
   }

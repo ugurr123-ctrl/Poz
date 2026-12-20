@@ -10,6 +10,7 @@ interface OnboardingScreenProps {
   language: Language;
   onChangeLanguage: (language: Language) => void;
   onComplete: () => void;
+  continuesToPremium?: boolean;
 }
 
 export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
@@ -17,6 +18,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   language,
   onChangeLanguage,
   onComplete,
+  continuesToPremium = false,
 }) => {
   const [step, setStep] = useState(0);
 
@@ -41,6 +43,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
     },
   ];
 
+  const premiumCTA: Record<Language, string> = {
+    tr: 'Premium Seçenekleri', en: 'See Premium Plans', de: 'Premium-Tarife ansehen',
+    fr: 'Voir les offres Premium', es: 'Ver planes Premium', it: 'Vedi i piani Premium',
+  };
   const current = slides[step];
   const isLast = step === slides.length - 1;
 
@@ -62,13 +68,13 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
               </option>
             ))}
           </select>
-          <button
+          {!continuesToPremium && <button
             type="button"
             onClick={onComplete}
             className="min-h-[40px] px-2 text-xs text-[#858991] hover:text-[#E1E3E7] tracking-wide transition whitespace-nowrap"
           >
             {t.common.skip}
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -186,7 +192,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
           }}
           className="h-11 px-5 bg-[#E1E3E7] text-[#080809] text-xs sm:text-sm font-semibold flex items-center gap-2 active:scale-[0.98] transition whitespace-nowrap shrink-0"
         >
-          <span>{isLast ? t.common.start : t.common.next}</span>
+          <span>{isLast ? (continuesToPremium ? premiumCTA[language] : t.common.start) : t.common.next}</span>
           <ArrowRight className="w-4 h-4 shrink-0" />
         </button>
       </div>
